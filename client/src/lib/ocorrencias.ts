@@ -663,7 +663,7 @@ export type EnvolvidoNovo = {
   assinatura_data_url?: string | null;
 };
 
-export type TipoAnexoOcorrencia = "image" | "video" | "document";
+export type TipoAnexoOcorrencia = "image" | "video" | "audio" | "document";
 
 export type AnexoRascunho = {
   id: string;

@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { privateImageReference, type PrivateImageReference } from "@/lib/dashboard";
+import { classificarAnexo, mimetypeAnexo, MAX_ANEXO_BYTES, type TipoAnexoOcorrencia } from "@/lib/attachmentPolicy";
 
 export type ApproachKind = "pessoas" | "veiculos";
 
@@ -79,6 +80,31 @@ export type NewApproachInput = {
   pessoa?: { nome: string; alcunha: string; cpf: string; rg: string; caracteristicasFisicas: string; vestimentas: string };
   veiculo?: { placa: string; marcaModelo: string; cor: string; condutorNome: string; condutorCpf: string; identificacaoStatus: string; descricaoIdentificacao: string };
 };
+
+export type ApproachAttachmentDraft = { id: string; file: File; tipo: TipoAnexoOcorrencia };
+export type ApproachAttachmentUploadResult = { enviados: string[]; falhas: { id: string; mensagem: string }[] };
+
+function attachmentUuid(): string { return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+function safeExtension(name: string): string { return name.toLowerCase().match(/\.([a-z0-9]{1,8})$/)?.[1] ?? "bin"; }
+
+export async function uploadApproachAttachments(params: { approachId: string; kind: ApproachKind; profileId: string; attachments: ApproachAttachmentDraft[] }): Promise<ApproachAttachmentUploadResult> {
+  const result: ApproachAttachmentUploadResult = { enviados: [], falhas: [] };
+  if (!supabase) return { enviados: [], falhas: params.attachments.map(({ id }) => ({ id, mensagem: "Serviço de armazenamento indisponível." })) };
+  const table = params.kind === "pessoas" ? "abordagens_pessoas" : "abordagens_veiculos";
+  const allowed = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "image/avif", "image/bmp", "image/tiff", "video/mp4", "audio/mpeg", "application/pdf"]);
+  for (const attachment of params.attachments) {
+    const mime = mimetypeAnexo(attachment.file); const tipo = classificarAnexo(attachment.file);
+    if (!mime || !tipo || attachment.file.size > MAX_ANEXO_BYTES || !allowed.has(mime)) { result.falhas.push({ id: attachment.id, mensagem: "Use foto, vídeo MP4, áudio MP3 ou PDF com até 1 MiB." }); continue; }
+    const path = `${params.profileId}/${params.kind}/${params.approachId}/${attachmentUuid()}.${safeExtension(attachment.file.name)}`;
+    const { error: uploadError } = await supabase.storage.from("anexos").upload(path, attachment.file, { cacheControl: "3600", upsert: false, contentType: mime });
+    if (uploadError) { result.falhas.push({ id: attachment.id, mensagem: "O Storage recusou o arquivo. Tente novamente." }); continue; }
+    const { error: metadataError } = await supabase.from("abordagem_anexos").insert({ abordagem_id: params.approachId, abordagem_tipo: params.kind, nome_arquivo: attachment.file.name.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 255) || "anexo", tipo_arquivo: tipo, tamanho: attachment.file.size, url: path, mime_type: mime, metadata: { armazenamento: "bucket_privado" }, criado_por: params.profileId } as never);
+    if (metadataError) { await supabase.storage.from("anexos").remove([path]); result.falhas.push({ id: attachment.id, mensagem: "Não foi possível registrar o anexo privado." }); continue; }
+    result.enviados.push(attachment.id);
+    await supabase.from(table).update({ anexos: [{ nome: attachment.file.name, tipo, url: path, mime_type: mime }] } as never).eq("id", params.approachId);
+  }
+  return result;
+}
 
 export const APPROACH_FILTERS_EMPTY: ApproachFilters = {
   busca: "",

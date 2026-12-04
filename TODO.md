@@ -139,5 +139,10 @@
 - [x] Gravar pessoa ou veículo com insert autenticado, normalização de opcionais, data/hora, local, atendimento, fase, motivo, providência e prazo.
 - [x] Exigir GM de apoio ativo, com perfil Guarda/Supervisor, diferente do responsável, usando a lista já existente de oficiais ativos.
 - [x] Manter consulta disponível após o registro, com feedback do código criado e sem duplicar em caso de falha.
-- [ ] Habilitar anexos privados para as tabelas de abordagens: as policies atuais do bucket `anexos` autorizam somente caminhos vinculados a ocorrências; requer migration RLS aditiva antes de liberar upload nesta tela.
+- [x] Habilitar anexos privados para abordagens com tabela própria, caminho segmentado por perfil/tipo/registro, RLS de Storage e metadados; suportar fotos, vídeo MP4, áudio MP3 e PDF sem URLs públicas.
 - [x] Não alterar o aplicativo legado BO Mobile.
+
+## Anexos multimídia — concluído
+- [x] No BO Rápido e Completo, aceitar fotos, vídeo MP4, áudio MP3 e PDF, com validação de MIME/extensão e limite de 1 MiB por arquivo.
+- [x] Manter uploads e visualização autenticados no bucket privado; MP3 possui reprodução no detalhe protegido do BO.
+- [x] Se um upload falhar depois da gravação, preservar o registro e permitir reenvio sem criar duplicata.

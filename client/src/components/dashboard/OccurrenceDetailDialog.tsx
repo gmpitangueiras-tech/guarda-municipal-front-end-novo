@@ -187,6 +187,7 @@ function CarouselMedia({
   const name = attachment?.nome_arquivo ?? "Anexo";
   const isImage = attachment?.tipo_arquivo === "image" || mime.startsWith("image/") || /\.(?:avif|gif|jpe?g|png|webp)$/i.test(name);
   const isVideo = attachment?.tipo_arquivo === "video" || mime.startsWith("video/");
+  const isAudio = attachment?.tipo_arquivo === "audio" || mime === "audio/mpeg" || /\.mp3$/i.test(name);
   const isPdf = mime === "application/pdf" || /\.pdf$/i.test(name);
 
   useEffect(() => {
@@ -238,8 +239,9 @@ function CarouselMedia({
         {media.status === "error" && <span className="gm-occurrence-gallery-state is-error"><AlertCircle size={20} aria-hidden="true" />Não foi possível abrir este anexo privado.</span>}
         {media.status === "ready" && media.url && isImage && <img src={media.url} alt={name} className="gm-occurrence-gallery-image" />}
         {media.status === "ready" && media.url && isVideo && <video className="gm-occurrence-gallery-video" src={media.url} controls playsInline preload="metadata">Seu navegador não pode reproduzir este vídeo.</video>}
+        {media.status === "ready" && media.url && isAudio && <audio className="gm-occurrence-gallery-audio" src={media.url} controls preload="metadata">Seu navegador não pode reproduzir este áudio.</audio>}
         {media.status === "ready" && media.url && isPdf && <iframe className="gm-occurrence-gallery-pdf" src={media.url} title={`Visualização de ${name}`} />}
-        {media.status === "ready" && media.url && !isImage && !isVideo && !isPdf && (
+        {media.status === "ready" && media.url && !isImage && !isVideo && !isAudio && !isPdf && (
           <div className="gm-occurrence-gallery-file"><FileText size={36} aria-hidden="true" /><p>Pré-visualização indisponível para este formato.</p></div>
         )}
       </div>

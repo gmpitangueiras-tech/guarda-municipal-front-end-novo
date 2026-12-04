@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Camera, FileText, FileVideo, Image as ImageIcon, LoaderCircle, Paperclip, Trash2, Upload } from "lucide-react";
+import { Camera, FileAudio, FileText, FileVideo, Image as ImageIcon, LoaderCircle, Paperclip, Trash2, Upload } from "lucide-react";
 import {
   ACCEPT_ANEXOS_COMPLETO,
   ACCEPT_ANEXOS_RAPIDO,
@@ -91,6 +91,7 @@ function PreviewAnexo({ anexo }: { anexo: AnexoRascunho }) {
 
   if (previewUrl) return <img className="occurrence-attachment-thumb" src={previewUrl} alt={`Prévia de ${anexo.file.name}`} />;
   if (anexo.tipo === "video") return <FileVideo size={20} aria-hidden="true" />;
+  if (anexo.tipo === "audio") return <FileAudio size={20} aria-hidden="true" />;
   if (anexo.tipo === "document") return <FileText size={20} aria-hidden="true" />;
   return <ImageIcon size={20} aria-hidden="true" />;
 }
@@ -117,8 +118,8 @@ export default function OccurrenceAttachments({
 
     for (const original of Array.from(files)) {
       const tipo = classificarAnexo(original);
-      if (!tipo || (modo === "rapido" && tipo !== "image")) {
-        rejeitados.push(`${original.name}: ${modo === "rapido" ? "o BO Rápido aceita fotos;" : "use imagem, vídeo ou PDF;"} formato não aceito.`);
+      if (!tipo) {
+        rejeitados.push(`${original.name}: use foto, vídeo MP4, áudio MP3 ou PDF.`);
         continue;
       }
 
@@ -149,7 +150,7 @@ export default function OccurrenceAttachments({
         <span className="occurrence-attachments-icon"><Paperclip size={18} aria-hidden="true" /></span>
         <div>
           <h3>Anexos <span>Opcional</span></h3>
-          <p>{modo === "rapido" ? "Fotos · até 1 MiB por arquivo." : "Fotos, vídeos ou PDFs · até 1 MiB por arquivo."}</p>
+          <p>Fotos, vídeos MP4, áudios MP3 ou PDFs · até 1 MiB por arquivo.</p>
         </div>
       </div>
 
@@ -165,7 +166,7 @@ export default function OccurrenceAttachments({
           }}
         />
         {processando ? <LoaderCircle size={19} className="spin" aria-hidden="true" /> : modo === "rapido" ? <Camera size={19} aria-hidden="true" /> : <Upload size={19} aria-hidden="true" />}
-        <span>{processando ? "Preparando arquivos…" : modo === "rapido" ? "Adicionar fotos" : "Adicionar arquivos"}</span>
+        <span>{processando ? "Preparando arquivos…" : "Adicionar arquivos"}</span>
       </label>
 
       <p className="occurrence-attachment-note">Nenhum anexo é obrigatório para registrar a ocorrência. Arquivos permanecem privados.</p>
