@@ -131,6 +131,12 @@ e pré-seleciona o apoio original. A escolha é enviada como `apoio_id` para a R
 que revalida a equipe antes de gravar; a interface não insere diretamente em
 `ocorrencia_guardas`.
 
+A revisão e a gravação são etapas distintas. “Continuar para confirmação” abre
+uma tela somente leitura com os dados finais (classificação, gravidade, forma de
+solicitação, equipe, local, relato, horários e identificação da abordagem, quando
+disponível); é possível voltar e editar. A RPC de conversão só é chamada pelo
+botão explícito “Confirmar e criar ocorrência”.
+
 Após o sucesso, o link usa `#/ocorrencias/<uuid>` para abrir o detalhe da
 ocorrência específica. A Central reconhece o UUID e reutiliza o RPC protegido
 `gm_dashboard_ocorrencia_detalhe`; a tela mantém o estado de carregamento e a
