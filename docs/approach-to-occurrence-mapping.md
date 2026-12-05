@@ -5,13 +5,16 @@ Etapa 2 do plano de conversão. A etapa 1 definiu o contrato da RPC
 que é transportado, como é transformado, o que recebe valor padrão e o que não
 tem correspondência**.
 
-A implementação está em `supabase/migrations/20261205_approach_to_occurrence_mapping.sql`
-e é a única fonte da verdade. A tela de revisão não decide o mapeamento: ela
-consulta a prévia e confirma ou completa os campos.
+A regra de mapeamento está em
+`supabase/migrations/20261205_approach_to_occurrence_mapping.sql`; o vínculo UUID
+bidirecional é adicionado por
+`supabase/migrations/20261205143200_approach_to_occurrence_bidirectional_link.sql`.
+A tela de revisão não decide o mapeamento: consulta a prévia server-side e
+confirma ou completa os campos.
 
 ## Regras gerais
 
-1. A abordagem original nunca é alterada, exceto o vínculo `ocorrencia_id`.
+1. A abordagem original é preservada, exceto pelo vínculo `ocorrencia_id`; a ocorrência guarda também uma FK UUID para a abordagem de origem.
 2. A gravação é transacional e feita exclusivamente pela RPC.
 3. O que o guarda confirmar na revisão (`p_dados`) tem prioridade sobre o valor
    reaproveitado; o que não vier é preenchido pelo mapeamento.
@@ -43,7 +46,8 @@ Legenda de origem: **A** = reaproveitado da abordagem, **P** = valor padrão
 | Origem | Destino | Origem do dado | Regra |
 | --- | --- | --- | --- |
 | `id` | `identificacao_adicional` | A | Referência legível `AB-xxxxxxxx` (8 primeiros caracteres do UUID), na primeira linha do texto. |
-| `id` | `abordagens_pessoas.ocorrencia_id` / `abordagens_veiculos.ocorrencia_id` | A | Vínculo UUID após a criação da ocorrência; índice único impede duas conversões. |
+| `id` | `ocorrencias.abordagem_pessoa_origem_id` / `ocorrencias.abordagem_veiculo_origem_id` | A | FK UUID tipada para a abordagem que originou o BO; somente uma das duas colunas pode ser preenchida e cada abordagem pode originar no máximo uma ocorrência. |
+| `id` | `abordagens_pessoas.ocorrencia_id` / `abordagens_veiculos.ocorrencia_id` | A | Vínculo UUID de volta após a criação da ocorrência; FK e índice único preservam o histórico e impedem reutilização. |
 | `local_abordagem` | `local_ocorrencia` | A | `btrim`; obrigatório. Vazio → M. |
 | `latitude`, `longitude` | `latitude`, `longitude` | A | Copiados quando existirem. |
 | `data_hora_inicio` | `data_hora_inicio` | A | Fallback: `criado_em`, depois `now()`. |
@@ -67,6 +71,16 @@ Legenda de origem: **A** = reaproveitado da abordagem, **P** = valor padrão
 Campos fixos da ocorrência criada: `modo_criacao = 'rapido'`,
 `origem_criacao = 'app'`, `status = 'pending_sync'`, `esta_ativa = true`,
 `numero_versao = 1`, `assinaturas = '[]'`.
+
+## Vínculo UUID e idempotência
+
+A ocorrência armazena a origem em exatamente uma FK: `abordagem_pessoa_origem_id`
+ou `abordagem_veiculo_origem_id`. A abordagem correspondente mantém
+`ocorrencia_id`; as duas referências são gravadas dentro da mesma RPC/transação.
+As FKs impedem referências a registros inexistentes, `ON DELETE RESTRICT`
+preserva o histórico e índices únicos impedem reutilização de uma abordagem ou
+ocorrência em outra conversão. A RPC bloqueia a linha da abordagem com `FOR
+UPDATE` e recusa uma nova conversão se `ocorrencia_id` já estiver preenchido.
 
 ## Prévia server-side
 

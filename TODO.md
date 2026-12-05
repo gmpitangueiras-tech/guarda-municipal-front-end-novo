@@ -184,3 +184,9 @@
 - [x] Manter a abordagem original preservada, o vínculo por UUID e os anexos no bucket privado, sem copiar arquivos nem criar URL pública.
 - [x] Documentar o mapeamento em `docs/approach-to-occurrence-mapping.md`.
 - [x] Validar `npx tsc --noEmit`, `npm run build` e `git diff --check`.
+
+## Vínculo entre abordagem e ocorrência — concluído
+- [x] Gravar na ocorrência a FK UUID da abordagem de pessoa ou veículo que a originou, mantendo `identificacao_adicional` legível para operação.
+- [x] Manter `abordagens_pessoas.ocorrencia_id` / `abordagens_veiculos.ocorrencia_id` como vínculo de retorno; as duas direções são atualizadas na RPC transacional.
+- [x] Impedir origem duplicada com FKs, índices únicos, bloqueio `FOR UPDATE` e rejeição server-side quando a abordagem já tem ocorrência; registros vinculados não podem ser excluídos fisicamente.
+- [x] Confirmar as constraints e índices no Supabase ativo; validar TypeScript, build de produção e `git diff --check`.
