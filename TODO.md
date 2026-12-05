@@ -59,7 +59,7 @@
 - [x] O detalhe desta etapa é limitado a resumo operacional não sensível; dados de envolvidos, anexos detalhados, histórico completo, aprovações e retificações não são consultados nem exibidos nesta tela e não são apresentados como funcionalidades concluídas.
 - [x] O antigo atalho de “Nova ocorrência” não leva ao BO Mobile; neste incremento, ele foi substituído pela escolha nativa entre BO Rápido e BO Completo, descrita nas seções abaixo.
 - [x] A Central de Ocorrências continua consultando apenas as colunas necessárias ao cartão e à paginação. O novo fluxo de gravação é separado, usa a RPC autenticada e a migration aditiva, e não reescreve registros históricos.
-- [ ] Alinhar e aprovar uma migration RLS server-side geral para separar Guarda (criou/participação ativa), Supervisor (equipe) e Administrador (global), validando a compatibilidade com o aplicativo legado e a definição de “equipe”.
+- [ ] Alinhar e aprovar uma migration RLS server-side geral para separar Guarda (criou/participação ativa), Supervisor (equipe) e Administrador (global), validando a compatibilidade com o aplicativo legado. Regra de negócio definida: existe uma equipe única com dois supervisores gerais; se surgirem equipes adicionais, revisar o escopo e adicionar vínculo de equipe.
 
 ## BO Rápido nativo — concluído
 - [x] Ao abrir “Nova ocorrência”, oferecer escolha clara entre BO Rápido e BO Completo, mantendo o cabeçalho compartilhado, menu fixo e identidade azul institucional; nenhum fluxo deve navegar ao BO Mobile.

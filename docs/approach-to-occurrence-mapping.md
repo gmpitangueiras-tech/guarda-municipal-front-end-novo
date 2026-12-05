@@ -22,6 +22,19 @@ consulta a prévia e confirma ou completa os campos.
 6. Permissões, duplicidade e estado da abordagem são verificados no servidor,
    não apenas na interface.
 
+## Modelo de equipe considerado
+
+O modelo operacional informado para o município é de **uma única equipe**, com
+**dois supervisores gerais**. Como não há divisão em equipes distintas, o escopo
+dos supervisores corresponde à equipe inteira. A conversão não adiciona esses
+supervisores automaticamente à equipe da ocorrência: `ocorrencia_guardas`
+recebe o responsável e o GM de apoio que realmente constam na abordagem, com
+seus snapshots; os supervisores mantêm o papel de supervisão geral.
+
+Esse modelo não exige uma coluna `equipe_id` para distinguir unidades neste
+momento. Se forem criadas equipes adicionais, o escopo de supervisão e as
+policies/RPCs deverão ser revistos antes de habilitar a separação.
+
 ## Tabela de mapeamento
 
 Legenda de origem: **A** = reaproveitado da abordagem, **P** = valor padrão
@@ -104,7 +117,9 @@ preenchimento local e a gravação continua protegida pelas validações da RPC.
 
 ## Fora do escopo desta etapa
 
-- Regras de RLS por equipe de supervisão (não existe vínculo de equipe em
-  `public.usuarios`; hoje supervisão enxerga o escopo global).
+- Migration geral de RLS por equipe ainda pendente. A regra de negócio atual é
+  uma única equipe com dois supervisores gerais; no estado atual, supervisores
+  enxergam o escopo global, equivalente a essa equipe única. Não existe vínculo
+  `equipe_id` em `public.usuarios`.
 - Cópia ou reutilização automática de anexos.
 - Tela de complementação da ocorrência criada.
