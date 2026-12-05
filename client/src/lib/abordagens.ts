@@ -32,6 +32,7 @@ export type ApproachItem = {
   guarda_apoio_id: string | null;
   numero_versao: number | null;
   esta_ativa: boolean | null;
+  ocorrencia_id: string | null;
   solicitada_em: string | null;
   aprovada_em: string | null;
   rejeitada_em: string | null;
@@ -90,6 +91,25 @@ export type ApproachRectificationFields = {
   nome?: string; alcunha?: string; cpf?: string; rg?: string; caracteristicas_fisicas?: string; vestimentas?: string;
   placa?: string; marca_modelo?: string; cor?: string; condutor_nome?: string; condutor_cpf?: string;
   local_abordagem?: string; motivo?: string; observacoes?: string; data_hora_inicio?: string; data_hora_encerramento?: string;
+};
+
+export type ApproachConversionInput = {
+  tipo_ocorrencia: string;
+  gravidade: string;
+  forma_solicitacao: string;
+  relato: string;
+  local_ocorrencia?: string;
+  sub_tipo_ocorrencia?: string;
+  data_hora_inicio?: string;
+  data_hora_encerramento?: string;
+};
+
+export type ApproachConversionResult = {
+  abordagem_id: string;
+  ocorrencia_id: string;
+  tipo: ApproachKind;
+  status: string;
+  proximo_passo: string;
 };
 
 function attachmentUuid(): string { return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
@@ -199,7 +219,21 @@ export async function solicitarRetificacao(params: { id: string; kind: ApproachK
   return { id: String(data.id) };
 }
 
-const COMMON_FIELDS = "id,criado_em,data_hora_inicio,data_hora_encerramento,data_hora_finalizacao,status_abordagem,status_regularizacao,status_retificacao,local_abordagem,tipo_abordagem,tipo_atendimento,fase,motivo,observacoes,providencia,identificacao_status,descricao_identificacao,tem_prazo,prazo_data,prazo_vencido,reincidencia_count,criado_por,guarda_apoio_id,numero_versao,esta_ativa,solicitada_em,aprovada_em,rejeitada_em,motivo_rejeicao,anexos";
+export async function converterAbordagemEmOcorrencia(params: { id: string; kind: ApproachKind; dados: ApproachConversionInput }): Promise<ApproachConversionResult> {
+  if (!supabase) throw new Error("Serviço de dados indisponível.");
+  const { data, error } = await supabase.rpc("gm_convert_approach_to_occurrence", { p_tipo: params.kind, p_abordagem_id: params.id, p_dados: params.dados });
+  if (error) {
+    const message = error.message ?? "";
+    if (/já foi convertida|already/i.test(message)) throw new Error("Esta abordagem já possui uma ocorrência vinculada.");
+    if (/permission|permiss|policy|rls/i.test(message)) throw new Error("Você não tem permissão para converter esta abordagem.");
+    throw new Error(message || "Não foi possível converter a abordagem em ocorrência.");
+  }
+  const result = data as Partial<ApproachConversionResult> | null;
+  if (!result?.ocorrencia_id) throw new Error("A conversão não retornou a ocorrência criada.");
+  return { abordagem_id: String(result.abordagem_id ?? params.id), ocorrencia_id: String(result.ocorrencia_id), tipo: params.kind, status: String(result.status ?? "pending_sync"), proximo_passo: String(result.proximo_passo ?? "revisar_e_completar") };
+}
+
+const COMMON_FIELDS = "id,criado_em,data_hora_inicio,data_hora_encerramento,data_hora_finalizacao,status_abordagem,status_regularizacao,status_retificacao,local_abordagem,tipo_abordagem,tipo_atendimento,fase,motivo,observacoes,providencia,identificacao_status,descricao_identificacao,tem_prazo,prazo_data,prazo_vencido,reincidencia_count,criado_por,guarda_apoio_id,numero_versao,esta_ativa,ocorrencia_id,solicitada_em,aprovada_em,rejeitada_em,motivo_rejeicao,anexos";
 const PAGE_SIZE = 18;
 
 type RawRow = Record<string, unknown>;
@@ -251,7 +285,7 @@ function toItem(row: RawRow, kind: ApproachKind, directory: Map<string, string>)
     prazo_vencido: typeof row.prazo_vencido === "boolean" ? row.prazo_vencido : null,
     reincidencia_count: typeof row.reincidencia_count === "number" ? row.reincidencia_count : null,
     criado_por: createdBy, guarda_apoio_id: supportId, numero_versao: typeof row.numero_versao === "number" ? row.numero_versao : null,
-    esta_ativa: typeof row.esta_ativa === "boolean" ? row.esta_ativa : null, solicitada_em: text(row, "solicitada_em"),
+    esta_ativa: typeof row.esta_ativa === "boolean" ? row.esta_ativa : null, ocorrencia_id: text(row, "ocorrencia_id"), solicitada_em: text(row, "solicitada_em"),
     aprovada_em: text(row, "aprovada_em"), rejeitada_em: text(row, "rejeitada_em"), motivo_rejeicao: text(row, "motivo_rejeicao"),
     photo: privatePhoto(row.anexos), attachments: approachMedia(row.anexos), creatorName: createdBy ? directory.get(createdBy) ?? null : null,
     supportName: supportId ? directory.get(supportId) ?? null : null,

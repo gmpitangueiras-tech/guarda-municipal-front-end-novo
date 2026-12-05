@@ -168,3 +168,9 @@
 - [x] Criar nova versão pendente sem sobrescrever a versão original, preservando o histórico e os anexos privados; a autorização definitiva continua no RLS do Supabase.
 - [x] Exibir feedback de sucesso/erro e recarregar a central após as ações; conversão abordagem → ocorrência permanece fora desta etapa por depender do fluxo cifrado/offline legado.
 - [x] Validar `npx tsc --noEmit`, `npm run build` e `git diff --check`.
+
+## Conversão de abordagem em ocorrência — revisão e confirmação concluídas
+- [x] Adicionar ao detalhe protegido de abordagem a revisão dos dados de origem, classificação da ocorrência, gravidade, forma de solicitação, local, relato e horários.
+- [x] Confirmar a conversão exclusivamente pela RPC autenticada `gm_convert_approach_to_occurrence`; o navegador não grava diretamente uma ocorrência nem escolhe o usuário responsável.
+- [x] Exibir a conversão como ocorrência pendente de revisão, preservar a abordagem original e bloquear uma nova conversão quando já existir vínculo.
+- [x] Exibir feedback operacional e acesso à Central de Ocorrências após o sucesso, sem criar URLs públicas para anexos.
