@@ -198,3 +198,10 @@
 - [x] Manter `abordagens_pessoas.ocorrencia_id` / `abordagens_veiculos.ocorrencia_id` como vínculo de retorno; as duas direções são atualizadas na RPC transacional.
 - [x] Impedir origem duplicada com FKs, índices únicos, bloqueio `FOR UPDATE` e rejeição server-side quando a abordagem já tem ocorrência; registros vinculados não podem ser excluídos fisicamente.
 - [x] Confirmar as constraints e índices no Supabase ativo; validar TypeScript, build de produção e `git diff --check`.
+
+## Auditoria e notificações da conversão
+- [x] Reutilizar `trigger_audit_ocorrencias`/`log_auditoria()` para registrar o INSERT da ocorrência com o ator, o UUID da ocorrência e o FK UUID da abordagem de origem no mesmo evento.
+- [x] Notificar supervisores/administradores ativos da nova ocorrência apenas quando a origem for uma abordagem, usando `gm_emit_notification('new_occurrence', ...)`, o tipo `nova_ocorrencia` e a chave de deduplicação existentes.
+- [x] Manter a emissão server-side e transacional, sem liberar INSERT direto em `notificacoes`, alterar RLS ou tocar no aplicativo legado.
+- [x] Verificar por inspeção que a conversão continua sem copiar anexos nem criar URLs públicas.
+- [ ] Executar o teste ponta a ponta com contas de Guarda, Supervisor e Administrador em ambiente de teste com usuários de teste; nenhuma ocorrência operacional de teste foi criada no projeto ativo.

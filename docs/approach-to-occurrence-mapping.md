@@ -153,6 +153,35 @@ O módulo `client/src/lib/approachConversion.ts` faz a leitura defensiva da
 prévia. Se a RPC ainda não estiver publicada no projeto, a tela volta ao
 preenchimento local e a gravação continua protegida pelas validações da RPC.
 
+## Auditoria e notificações
+
+Cada conversão insere uma ocorrência com `criado_por` igual ao perfil autenticado
+e com uma das FKs `abordagem_pessoa_origem_id` ou
+`abordagem_veiculo_origem_id`. O trigger já existente
+`trigger_audit_ocorrencias` chama `log_auditoria()` no `INSERT` e grava em
+`logs_auditoria` o usuário, a entidade/UUID da ocorrência e a FK de origem em
+`dados_novos`. Assim, o evento relaciona usuário, abordagem e ocorrência sem
+duplicar o log genérico.
+
+A migration `20261205150200_approach_conversion_audit_notifications.sql` adiciona
+`trigger_notify_approach_conversion`, condicionado à FK de origem e a
+`ocorrencia_original_id IS NULL`. Ele chama `gm_emit_notification('new_occurrence',
+NEW.id)`, reaproveitando o tipo `nova_ocorrencia`, o link para o detalhe, a
+validação do ator e a chave de deduplicação `occurrence:new:<ocorrência>:<usuário>`.
+O emissor notifica supervisores/administradores ativos, exceto quem realizou a
+operação; ocorrências sem abordagem de origem não passam por esse trigger. A
+emissão ocorre dentro da mesma transação, sem liberar INSERT de notificações ao
+cliente e sem alterar políticas RLS.
+
+As validações de autorização, duplicidade, cancelamento/inativação, retificação
+pendente e equipe ausente continuam na RPC antes das gravações. A função não
+acessa Storage, não copia anexos e não cria URLs públicas. Falha de rede não
+aciona gravação local; se o servidor confirmar a transação mas a resposta se
+perder, o vínculo/índice único impede uma segunda ocorrência na tentativa
+seguinte. O teste ponta a ponta com contas de Guarda, Supervisor e Administrador
+permanece pendente de ambiente seguro com usuários de teste; nenhuma linha
+operacional de teste foi criada no projeto ativo.
+
 ## Fora do escopo desta etapa
 
 - Migration geral de RLS por equipe ainda pendente. A regra de negócio atual é
