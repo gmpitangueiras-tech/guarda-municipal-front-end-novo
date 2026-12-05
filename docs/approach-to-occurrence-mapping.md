@@ -125,6 +125,13 @@ Cada campo mostra a origem do valor (“Reaproveitado da abordagem”, “Valor 
 campos pendentes aparecem destacados. Quando a prévia bloqueia a conversão, o
 formulário não é renderizado e o motivo é exibido.
 
+O detalhe também mantém o estado visível fora do formulário. Uma ocorrência
+vinculada muda o estado para “Conversão realizada”, bloqueia a ação de criar
+outra e oferece acesso ao registro existente. Para os demais casos, a interface
+explica bloqueios conhecidos (permissão, cancelamento/inativação, atendimento
+não finalizado ou retificação pendente); ao abrir a revisão, a prévia server-side
+completa a decisão e informa outros impedimentos, como equipe inativa.
+
 O GM responsável é mantido como o autor da abordagem. O GM de apoio é revisável
 na tela: o seletor carrega perfis Guarda/Supervisor ativos, exclui o responsável
 e pré-seleciona o apoio original. A escolha é enviada como `apoio_id` para a RPC,

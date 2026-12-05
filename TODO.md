@@ -178,6 +178,11 @@
 - [x] Abrir a ocorrência criada pela rota protegida `/ocorrencias/:uuid`, consultando o detalhe pelo RPC existente; manter os estados de carregamento/erro e não criar uma segunda gravação.
 - [x] Separar a revisão da confirmação final: exibir resumo somente leitura de classificação, gravidade, solicitação, equipe, local, relato, horários e identificação vinculada quando disponível; permitir voltar para editar e chamar a RPC apenas em “Confirmar e criar ocorrência”.
 
+## Controle de estado da conversão — concluído
+- [x] Exibir no detalhe “Conversão disponível”, “Conversão realizada” ou “Conversão indisponível”, usando a prévia server-side durante a revisão e os dados atuais do registro fora dela.
+- [x] Ocultar novas ações de conversão quando já houver ocorrência vinculada, informar o bloqueio e oferecer acesso à ocorrência existente.
+- [x] Explicar os bloqueios por permissão, cancelamento/inativação, atendimento ainda não finalizado e retificação pendente; refletir outros bloqueios devolvidos pela RPC.
+
 ## Conversão de abordagem em ocorrência — mapeamento de dados concluído
 - [x] Definir no banco o mapeamento de cada campo da abordagem para a ocorrência, com reaproveitamento de local, coordenadas, horários, motivo, providência, observações, equipe e identificação da pessoa/veículo.
 - [x] Criar a RPC somente leitura `gm_approach_conversion_draft`, que devolve o estado da conversão, os campos reaproveitados, os valores padrão e os campos sem correspondência que exigem confirmação.
