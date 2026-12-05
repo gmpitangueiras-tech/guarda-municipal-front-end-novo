@@ -174,3 +174,13 @@
 - [x] Confirmar a conversão exclusivamente pela RPC autenticada `gm_convert_approach_to_occurrence`; o navegador não grava diretamente uma ocorrência nem escolhe o usuário responsável.
 - [x] Exibir a conversão como ocorrência pendente de revisão, preservar a abordagem original e bloquear uma nova conversão quando já existir vínculo.
 - [x] Exibir feedback operacional e acesso à Central de Ocorrências após o sucesso, sem criar URLs públicas para anexos.
+
+## Conversão de abordagem em ocorrência — mapeamento de dados concluído
+- [x] Definir no banco o mapeamento de cada campo da abordagem para a ocorrência, com reaproveitamento de local, coordenadas, horários, motivo, providência, observações, equipe e identificação da pessoa/veículo.
+- [x] Criar a RPC somente leitura `gm_approach_conversion_draft`, que devolve o estado da conversão, os campos reaproveitados, os valores padrão e os campos sem correspondência que exigem confirmação.
+- [x] Aplicar o mesmo mapeamento na gravação transacional, com precedência para o que foi confirmado na revisão e validação de gravidade, relato, local e horários.
+- [x] Corrigir a inserção da equipe na conversão, preenchendo o snapshot obrigatório (nome, matrícula e perfil) de responsável e apoio.
+- [x] Exibir na revisão o estado “Conversão disponível”, “Conversão realizada” ou “Conversão indisponível”, a origem de cada campo e os campos pendentes de preenchimento.
+- [x] Manter a abordagem original preservada, o vínculo por UUID e os anexos no bucket privado, sem copiar arquivos nem criar URL pública.
+- [x] Documentar o mapeamento em `docs/approach-to-occurrence-mapping.md`.
+- [x] Validar `npx tsc --noEmit`, `npm run build` e `git diff --check`.
