@@ -240,6 +240,7 @@ export function conversionInputFromDraft(draft: ApproachConversionDraft): Partia
     sub_tipo_ocorrencia: value("sub_tipo_ocorrencia"),
     gravidade: value("gravidade") || "media",
     forma_solicitacao: value("forma_solicitacao") || "Diretamente com a Guarda Municipal",
+    apoio_id: value("apoio_id") || undefined,
     local_ocorrencia: value("local_ocorrencia"),
     relato: value("relato"),
     data_hora_inicio: value("data_hora_inicio"),

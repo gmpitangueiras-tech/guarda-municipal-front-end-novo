@@ -125,6 +125,17 @@ Cada campo mostra a origem do valor (“Reaproveitado da abordagem”, “Valor 
 campos pendentes aparecem destacados. Quando a prévia bloqueia a conversão, o
 formulário não é renderizado e o motivo é exibido.
 
+O GM responsável é mantido como o autor da abordagem. O GM de apoio é revisável
+na tela: o seletor carrega perfis Guarda/Supervisor ativos, exclui o responsável
+e pré-seleciona o apoio original. A escolha é enviada como `apoio_id` para a RPC,
+que revalida a equipe antes de gravar; a interface não insere diretamente em
+`ocorrencia_guardas`.
+
+Após o sucesso, o link usa `#/ocorrencias/<uuid>` para abrir o detalhe da
+ocorrência específica. A Central reconhece o UUID e reutiliza o RPC protegido
+`gm_dashboard_ocorrencia_detalhe`; a tela mantém o estado de carregamento e a
+mensagem de erro/repetição existentes, sem criar outro registro.
+
 O módulo `client/src/lib/approachConversion.ts` faz a leitura defensiva da
 prévia. Se a RPC ainda não estiver publicada no projeto, a tela volta ao
 preenchimento local e a gravação continua protegida pelas validações da RPC.

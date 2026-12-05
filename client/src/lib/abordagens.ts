@@ -98,6 +98,7 @@ export type ApproachConversionInput = {
   gravidade: string;
   forma_solicitacao: string;
   relato: string;
+  apoio_id?: string;
   local_ocorrencia?: string;
   sub_tipo_ocorrencia?: string;
   data_hora_inicio?: string;

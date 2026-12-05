@@ -19,8 +19,9 @@ import {
   X,
 } from "lucide-react";
 import PrivateRecordThumbnail from "@/components/PrivateRecordThumbnail";
+import OccurrenceDetailDialog from "@/components/dashboard/OccurrenceDetailDialog";
 import type { PerfilFuncional } from "@/lib/auth";
-import { isManagementRole, privateImageReference } from "@/lib/dashboard";
+import { isManagementRole, privateImageReference, type OccurrencePreview } from "@/lib/dashboard";
 import {
   buscarOcorrenciaPorNumero,
   carregarPainelOcorrencias,
@@ -59,6 +60,34 @@ import {
 const PAGINA_INICIAL = 0;
 const ESQUELETO = [0, 1, 2, 3];
 const ORDENACOES: OrdenacaoOcorrencia[] = ["recentes", "antigas", "sem_fechar", "tipo"];
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function previewOcorrenciaPorId(id: string): OccurrencePreview {
+  return {
+    id,
+    numero_ocorrencia: null,
+    numero_temporario: null,
+    criado_em: null,
+    status: null,
+    tipo_ocorrencia: null,
+    sub_tipo_ocorrencia: null,
+    gravidade: null,
+    data_hora_inicio: null,
+    local_ocorrencia: null,
+    bairro_ocorrencia: null,
+    cancelado_em: null,
+    photo: null,
+    creatorName: null,
+    supportName: null,
+    supportAssigned: false,
+    situation: null,
+    situationLabel: null,
+    document: null,
+    documentLabel: null,
+    sync: null,
+    syncLabel: null,
+  };
+}
 
 const SITUACAO_TOM: Record<SituacaoOcorrencia, string> = {
   em_atendimento: "ativo",
@@ -862,6 +891,8 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
   const [avisoCoerencia, setAvisoCoerencia] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [aberto, setAberto] = useState<OcorrenciaItem | null>(null);
+  const [detalhePorId, setDetalhePorId] = useState<OccurrencePreview | null>(null);
+  const fecharDetalhePorId = useCallback(() => setDetalhePorId(null), []);
   const [oficiais, setOficiais] = useState<Array<{ id: string; label: string }>>([]);
   const [painelAberto, setPainelAberto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(() => lerEliminarAviso());
@@ -932,8 +963,8 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
   }, [profile.id]);
 
   useEffect(() => {
-    escreverUrl(filtro, ordenacao, aberto ? numeroAberto.current : null, false);
-  }, [filtro, ordenacao, aberto]);
+    escreverUrl(filtro, ordenacao, aberto ? numeroAberto.current : detalhePorId?.id ?? detalheCarregando, false);
+  }, [filtro, ordenacao, aberto, detalhePorId, detalheCarregando]);
 
   useEffect(() => {
     const aoEntrar = () => setIsOnline(true);
@@ -949,6 +980,11 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
   useEffect(() => {
     const numero = inicial.current.detalhe;
     if (!numero) return;
+    if (UUID_PATTERN.test(numero)) {
+      setDetalhePorId(previewOcorrenciaPorId(numero));
+      setDetalheCarregando(null);
+      return;
+    }
     void buscarOcorrenciaPorNumero(numero)
       .then((item) => {
         if (item) {
@@ -974,12 +1010,14 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
   function abrir(item: OcorrenciaItem) {
     numeroAberto.current = item.numero_ocorrencia ?? item.id;
     setDetalheErro(null);
+    setDetalhePorId(null);
     setAberto(item);
     escreverUrl(filtro, ordenacao, numeroAberto.current, true);
   }
 
   function fechar() {
     setAberto(null);
+    setDetalhePorId(null);
     numeroAberto.current = null;
   }
 
@@ -1294,6 +1332,7 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
           }}
         />
       ) : null}
+      {detalhePorId ? <OccurrenceDetailDialog occurrence={detalhePorId} onClose={fecharDetalhePorId} /> : null}
     </main>
   );
 }
