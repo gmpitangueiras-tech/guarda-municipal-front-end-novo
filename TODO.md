@@ -161,3 +161,10 @@
 - [x] Abrir ocorrências no detalhe operacional existente e abordagens na Central de abordagens correspondente.
 - [x] Manter a listagem mobile-first, sem dados pessoais completos ou URLs públicas de anexos; retificação, finalização e conversão ficam para a próxima etapa.
 - [x] Validar `npx tsc --noEmit`, `npm run build` e `git diff --check`.
+
+## Consulta Operacional — segunda etapa concluída
+- [x] Adicionar ao detalhe protegido de abordagens a ação de finalizar, com confirmação, bloqueio visual para registros que não estão ativos e mutation autenticada condicionada ao status atual.
+- [x] Adicionar solicitação de retificação para o criador do registro e perfis de supervisão/administração, com formulário mobile-first, campos específicos de pessoa ou veículo e justificativa mínima de 10 caracteres.
+- [x] Criar nova versão pendente sem sobrescrever a versão original, preservando o histórico e os anexos privados; a autorização definitiva continua no RLS do Supabase.
+- [x] Exibir feedback de sucesso/erro e recarregar a central após as ações; conversão abordagem → ocorrência permanece fora desta etapa por depender do fluxo cifrado/offline legado.
+- [x] Validar `npx tsc --noEmit`, `npm run build` e `git diff --check`.

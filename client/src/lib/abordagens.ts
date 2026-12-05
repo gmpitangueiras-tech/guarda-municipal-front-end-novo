@@ -86,6 +86,12 @@ export type NewApproachInput = {
 export type ApproachAttachmentDraft = { id: string; file: File; tipo: TipoAnexoOcorrencia };
 export type ApproachAttachmentUploadResult = { enviados: string[]; falhas: { id: string; mensagem: string }[] };
 
+export type ApproachRectificationFields = {
+  nome?: string; alcunha?: string; cpf?: string; rg?: string; caracteristicas_fisicas?: string; vestimentas?: string;
+  placa?: string; marca_modelo?: string; cor?: string; condutor_nome?: string; condutor_cpf?: string;
+  local_abordagem?: string; motivo?: string; observacoes?: string; data_hora_inicio?: string; data_hora_encerramento?: string;
+};
+
 function attachmentUuid(): string { return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 function safeExtension(name: string): string { return name.toLowerCase().match(/\.([a-z0-9]{1,8})$/)?.[1] ?? "bin"; }
 
@@ -153,6 +159,44 @@ export async function createApproach(input: NewApproachInput): Promise<{ id: str
     throw new Error(message);
   }
   return { id: data.id as string };
+}
+
+function approachTable(kind: ApproachKind): "abordagens_pessoas" | "abordagens_veiculos" {
+  return kind === "pessoas" ? "abordagens_pessoas" : "abordagens_veiculos";
+}
+
+function nowIso(): string { return new Date().toISOString(); }
+
+export async function finalizarAbordagem(params: { id: string; kind: ApproachKind }): Promise<void> {
+  if (!supabase) throw new Error("Serviço de dados indisponível.");
+  const { data, error } = await supabase.from(approachTable(params.kind))
+    .update({ status_abordagem: "finalizada", data_hora_finalizacao: nowIso(), atualizado_em: nowIso() } as never)
+    .eq("id", params.id).eq("status_abordagem", "ativa").select("id").maybeSingle();
+  if (error) throw new Error(/permission|not allowed|policy|rls/i.test(error.message) ? "Você não tem permissão para finalizar esta abordagem." : "Não foi possível finalizar a abordagem.");
+  if (!data) throw new Error("A abordagem já foi finalizada, cancelada ou não está disponível para você.");
+}
+
+export async function solicitarRetificacao(params: { id: string; kind: ApproachKind; profileId: string; fields: ApproachRectificationFields; justificativa: string }): Promise<{ id: string }> {
+  if (!supabase) throw new Error("Serviço de dados indisponível.");
+  const justificativa = params.justificativa.trim();
+  if (justificativa.length < 10) throw new Error("A justificativa deve ter pelo menos 10 caracteres.");
+  const table = approachTable(params.kind);
+  const { data: original, error: readError } = await supabase.from(table).select("*").eq("id", params.id).maybeSingle();
+  if (readError || !original) throw new Error("A abordagem não foi encontrada ou não está disponível para você.");
+  const row = original as Record<string, unknown>;
+  if (row.status_abordagem !== "finalizada" && row.status_abordagem !== "encerrada") throw new Error("Somente abordagens encerradas podem ser retificadas.");
+  if (row.status_retificacao === "pending_rectification") throw new Error("Esta abordagem já possui uma retificação pendente.");
+  const changed = Object.fromEntries(Object.entries(params.fields).filter(([, value]) => value !== undefined));
+  const changedFields = Object.keys(changed).filter((field) => String(row[field] ?? "").trim() !== String(changed[field] ?? "").trim());
+  if (!changedFields.length) throw new Error("Altere pelo menos um campo antes de solicitar a retificação.");
+  const newId = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const copyFields = ["placa", "marca_modelo", "cor", "motivo", "condutor_nome", "condutor_cpf", "local_abordagem", "latitude", "longitude", "criado_por", "prazo_data", "status_regularizacao", "fase", "tem_prazo", "prazo_vencido", "tipo_abordagem", "reincidencia_count", "observacoes", "anexos", "status_abordagem", "tipo_atendimento", "providencia", "identificacao_status", "descricao_identificacao", "guarda_apoio_id", "nome", "alcunha", "cpf", "rg", "caracteristicas_fisicas", "vestimentas", "data_hora_inicio", "data_hora_encerramento", "data_hora_finalizacao"];
+  const next: Record<string, unknown> = { id: newId, abordagem_original_id: params.id, numero_versao: (Number(row.numero_versao) || 1) + 1, status_retificacao: "pending_rectification", esta_ativa: false, solicitacao_retificacao_justificativa: justificativa, solicitada_em: nowIso(), solicitada_por: params.profileId, rejeitada_em: null, rejeitada_por: null, motivo_rejeicao: null, campos_alterados: changedFields, versao_original: row, criado_em: nowIso(), atualizado_em: nowIso() };
+  for (const field of copyFields) if (field in row) next[field] = field in changed ? changed[field] : row[field];
+  const { data, error } = await supabase.from(table).insert(next as never).select("id").single();
+  if (error || !data?.id) throw new Error(/permission|not allowed|policy|rls/i.test(error?.message ?? "") ? "Você não tem permissão para solicitar esta retificação." : "Não foi possível registrar a solicitação de retificação.");
+  void (async () => { try { await supabase.rpc("notificar_solicitacao_retificacao"); } catch { /* A gravação principal já foi concluída. */ } })();
+  return { id: String(data.id) };
 }
 
 const COMMON_FIELDS = "id,criado_em,data_hora_inicio,data_hora_encerramento,data_hora_finalizacao,status_abordagem,status_regularizacao,status_retificacao,local_abordagem,tipo_abordagem,tipo_atendimento,fase,motivo,observacoes,providencia,identificacao_status,descricao_identificacao,tem_prazo,prazo_data,prazo_vencido,reincidencia_count,criado_por,guarda_apoio_id,numero_versao,esta_ativa,solicitada_em,aprovada_em,rejeitada_em,motivo_rejeicao,anexos";
