@@ -3,6 +3,7 @@ import { privateImageReference, type PrivateImageReference } from "@/lib/dashboa
 import { classificarAnexo, mimetypeAnexo, MAX_ANEXO_BYTES, type TipoAnexoOcorrencia } from "@/lib/attachmentPolicy";
 
 export type ApproachKind = "pessoas" | "veiculos";
+export type ApproachMedia = { nome: string; tipo: string; url: string; mime_type: string | null; tamanho?: number | null };
 
 export type ApproachItem = {
   id: string;
@@ -36,6 +37,7 @@ export type ApproachItem = {
   rejeitada_em: string | null;
   motivo_rejeicao: string | null;
   photo: PrivateImageReference | null;
+  attachments: ApproachMedia[];
   creatorName: string | null;
   supportName: string | null;
   pessoa: {
@@ -91,6 +93,8 @@ export async function uploadApproachAttachments(params: { approachId: string; ki
   const result: ApproachAttachmentUploadResult = { enviados: [], falhas: [] };
   if (!supabase) return { enviados: [], falhas: params.attachments.map(({ id }) => ({ id, mensagem: "Serviço de armazenamento indisponível." })) };
   const table = params.kind === "pessoas" ? "abordagens_pessoas" : "abordagens_veiculos";
+  const { data: current } = await supabase.from(table).select("anexos").eq("id", params.approachId).maybeSingle();
+  let references: ApproachMedia[] = Array.isArray((current as { anexos?: unknown } | null)?.anexos) ? ((current as { anexos: unknown }).anexos as ApproachMedia[]) : [];
   const allowed = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "image/avif", "image/bmp", "image/tiff", "video/mp4", "audio/mpeg", "application/pdf"]);
   for (const attachment of params.attachments) {
     const mime = mimetypeAnexo(attachment.file); const tipo = classificarAnexo(attachment.file);
@@ -101,7 +105,8 @@ export async function uploadApproachAttachments(params: { approachId: string; ki
     const { error: metadataError } = await supabase.from("abordagem_anexos").insert({ abordagem_id: params.approachId, abordagem_tipo: params.kind, nome_arquivo: attachment.file.name.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 255) || "anexo", tipo_arquivo: tipo, tamanho: attachment.file.size, url: path, mime_type: mime, metadata: { armazenamento: "bucket_privado" }, criado_por: params.profileId } as never);
     if (metadataError) { await supabase.storage.from("anexos").remove([path]); result.falhas.push({ id: attachment.id, mensagem: "Não foi possível registrar o anexo privado." }); continue; }
     result.enviados.push(attachment.id);
-    await supabase.from(table).update({ anexos: [{ nome: attachment.file.name, tipo, url: path, mime_type: mime }] } as never).eq("id", params.approachId);
+    references = [...references, { nome: attachment.file.name, tipo, url: path, mime_type: mime, tamanho: attachment.file.size }];
+    await supabase.from(table).update({ anexos: references } as never).eq("id", params.approachId);
   }
   return result;
 }
@@ -164,6 +169,13 @@ function text(row: RawRow, key: string): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+function approachMedia(value: unknown): ApproachMedia[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object"))
+    .map((entry) => ({ nome: text(entry, "nome") ?? "Anexo", tipo: text(entry, "tipo") ?? "", url: text(entry, "url") ?? "", mime_type: text(entry, "mime_type"), tamanho: typeof entry.tamanho === "number" ? entry.tamanho : null }))
+    .filter((entry) => Boolean(entry.url));
+}
+
 function privatePhoto(value: unknown): PrivateImageReference | null {
   if (!Array.isArray(value)) return null;
   for (const attachment of value) {
@@ -197,7 +209,7 @@ function toItem(row: RawRow, kind: ApproachKind, directory: Map<string, string>)
     criado_por: createdBy, guarda_apoio_id: supportId, numero_versao: typeof row.numero_versao === "number" ? row.numero_versao : null,
     esta_ativa: typeof row.esta_ativa === "boolean" ? row.esta_ativa : null, solicitada_em: text(row, "solicitada_em"),
     aprovada_em: text(row, "aprovada_em"), rejeitada_em: text(row, "rejeitada_em"), motivo_rejeicao: text(row, "motivo_rejeicao"),
-    photo: privatePhoto(row.anexos), creatorName: createdBy ? directory.get(createdBy) ?? null : null,
+    photo: privatePhoto(row.anexos), attachments: approachMedia(row.anexos), creatorName: createdBy ? directory.get(createdBy) ?? null : null,
     supportName: supportId ? directory.get(supportId) ?? null : null,
     pessoa: kind === "pessoas" ? { nome: text(row, "nome"), alcunha: text(row, "alcunha"), cpf: text(row, "cpf"), rg: text(row, "rg"), caracteristicas_fisicas: text(row, "caracteristicas_fisicas"), vestimentas: text(row, "vestimentas") } : null,
     veiculo: kind === "veiculos" ? { placa: text(row, "placa"), marca_modelo: text(row, "marca_modelo"), cor: text(row, "cor"), condutor_nome: text(row, "condutor_nome"), condutor_cpf: text(row, "condutor_cpf") } : null,

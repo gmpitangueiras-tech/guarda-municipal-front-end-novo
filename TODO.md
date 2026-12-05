@@ -146,3 +146,10 @@
 - [x] No BO Rápido e Completo, aceitar fotos, vídeo MP4, áudio MP3 e PDF, com validação de MIME/extensão e limite de 1 MiB por arquivo.
 - [x] Manter uploads e visualização autenticados no bucket privado; MP3 possui reprodução no detalhe protegido do BO.
 - [x] Se um upload falhar depois da gravação, preservar o registro e permitir reenvio sem criar duplicata.
+
+## Player privado de mídia em abordagens — concluído
+- [x] Preservar todos os anexos de pessoas e veículos no registro resumido sem substituir arquivos já enviados.
+- [x] Exibir galeria de anexos no detalhe protegido de abordagens, incluindo imagem privada, vídeo MP4, áudio MP3 e abertura de PDF.
+- [x] Gerar URLs assinadas temporárias no bucket privado `anexos`, sem renderizar caminhos de Storage como URLs públicas permanentes.
+- [x] Exibir estados de carregamento e erro, controles nativos mobile-first e aviso de proteção da mídia.
+- [x] Validar TypeScript, build de produção e `git diff --check`.

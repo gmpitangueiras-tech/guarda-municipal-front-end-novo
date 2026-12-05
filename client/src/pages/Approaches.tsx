@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CarFront, CalendarDays, ChevronDown, ClipboardCheck, MapPin, RefreshCw, Search, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
+import { CarFront, CalendarDays, ChevronDown, ClipboardCheck, FileAudio, FileVideo, MapPin, Paperclip, RefreshCw, Search, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
 import PrivateRecordThumbnail from "@/components/PrivateRecordThumbnail";
 import type { PerfilFuncional } from "@/lib/auth";
-import { APPROACH_FILTERS_EMPTY, loadApproaches, type ApproachFilters, type ApproachItem, type ApproachKind } from "@/lib/abordagens";
+import { APPROACH_FILTERS_EMPTY, loadApproaches, type ApproachFilters, type ApproachItem, type ApproachKind, type ApproachMedia } from "@/lib/abordagens";
+import { supabase } from "@/lib/supabase";
 
 const PAGE_SIZE = 18;
 const roleLabel = (role: string | null) => role === "administrador" || role === "admin" ? "Administrador" : role === "supervisor" ? "Supervisor" : "Guarda Municipal";
@@ -14,6 +15,29 @@ const statusText = (value: string | null) => ({ ativa: "Em atendimento", encerra
 const regularizationText = (value: string | null) => ({ pendente: "Regularização pendente", regularizado: "Regularizada", concluido: "Concluída" }[value ?? ""] ?? label(value));
 
 function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: string }) { return <span className={`approach-badge is-${tone}`}>{children}</span>; }
+
+function ApproachMediaPlayer({ media }: { media: ApproachMedia }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const mime = (media.mime_type ?? "").toLowerCase();
+  const isVideo = media.tipo === "video" || mime === "video/mp4";
+  const isAudio = media.tipo === "audio" || mime === "audio/mpeg";
+  const isImage = media.tipo === "image" || mime.startsWith("image/");
+  const isPdf = media.tipo === "document" || mime === "application/pdf";
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setFailed(false); setUrl(null);
+    void (async () => {
+      if (!supabase) throw new Error("Serviço indisponível");
+      const { data, error } = await supabase.storage.from("anexos").createSignedUrl(media.url, 300);
+      if (error || !data?.signedUrl) throw error ?? new Error("Arquivo indisponível");
+      if (active) { setUrl(data.signedUrl); setLoading(false); }
+    })().catch(() => { if (active) { setFailed(true); setLoading(false); } });
+    return () => { active = false; };
+  }, [media.url]);
+  return <article className="approach-media-item"><header><span>{isAudio ? <FileAudio size={16} /> : isVideo ? <FileVideo size={16} /> : <Paperclip size={16} />}</span><strong title={media.nome}>{media.nome}</strong></header>{loading ? <p className="approach-media-state">Carregando mídia privada…</p> : failed || !url ? <p className="approach-media-state is-error">Não foi possível abrir este anexo.</p> : isVideo ? <video className="approach-media-video" src={url} controls playsInline preload="metadata">Seu navegador não pode reproduzir este vídeo.</video> : isAudio ? <audio className="approach-media-audio" src={url} controls preload="metadata">Seu navegador não pode reproduzir este áudio.</audio> : isImage ? <img className="approach-media-image" src={url} alt={media.nome} /> : isPdf ? <a className="approach-media-open" href={url} target="_blank" rel="noreferrer">Abrir PDF protegido</a> : <a className="approach-media-open" href={url} target="_blank" rel="noreferrer">Abrir anexo</a>}</article>;
+}
 
 function Detail({ item, onClose }: { item: ApproachItem; onClose: () => void }) {
   const isPerson = item.kind === "pessoas";
@@ -28,6 +52,7 @@ function Detail({ item, onClose }: { item: ApproachItem; onClose: () => void }) 
         <section><h3>Regularização</h3><Line title="Prazo" value={item.tem_prazo ? date(item.prazo_data, false) : "Sem prazo"} /><Line title="Situação do prazo" value={item.prazo_vencido ? "Vencido" : item.tem_prazo ? "Dentro do prazo" : null} /><Line title="Reincidências" value={item.reincidencia_count === null ? null : String(item.reincidencia_count)} /><Line title="Versão" value={item.numero_versao === null ? null : String(item.numero_versao)} /></section>
       </div>
       {item.descricao_identificacao || item.observacoes ? <section className="approach-detail-note"><h3>Observações</h3><p>{item.descricao_identificacao || item.observacoes}</p></section> : null}
+      {item.attachments.length ? <section className="approach-detail-media"><h3><Paperclip size={16} /> Anexos privados ({item.attachments.length})</h3><div className="approach-media-list">{item.attachments.map((media) => <ApproachMediaPlayer key={media.url} media={media} />)}</div><p>Os players usam uma autorização temporária e não criam URLs públicas.</p></section> : null}
       <p className="approach-privacy"><ShieldCheck size={16} /> Consulta protegida pelo perfil ativo. Dados pessoais e anexos não são expostos em URL pública.</p>
     </section>
   </div>;
