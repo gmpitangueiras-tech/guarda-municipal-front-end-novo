@@ -153,3 +153,11 @@
 - [x] Gerar URLs assinadas temporárias no bucket privado `anexos`, sem renderizar caminhos de Storage como URLs públicas permanentes.
 - [x] Exibir estados de carregamento e erro, controles nativos mobile-first e aviso de proteção da mídia.
 - [x] Validar TypeScript, build de produção e `git diff --check`.
+
+## Consulta Operacional — primeira etapa concluída
+- [x] Criar rota protegida `#/consulta` no novo frontend, acessível pelo menu Mais.
+- [x] Unificar a busca de ocorrências e abordagens de pessoas/veículos com consulta autenticada no Supabase.
+- [x] Adicionar busca por nome, placa, CPF, RG, motivo e local, período inicial de 30 dias e filtros por tipo e situação.
+- [x] Abrir ocorrências no detalhe operacional existente e abordagens na Central de abordagens correspondente.
+- [x] Manter a listagem mobile-first, sem dados pessoais completos ou URLs públicas de anexos; retificação, finalização e conversão ficam para a próxima etapa.
+- [x] Validar `npx tsc --noEmit`, `npm run build` e `git diff --check`.

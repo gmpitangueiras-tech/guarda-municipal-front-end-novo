@@ -17,6 +17,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  Search,
   Save,
   Shield,
   UserRound,
@@ -27,7 +28,7 @@ import ProfileAvatar from "@/components/ProfileAvatar";
 
 type Sheet = "create" | "more" | "profile" | null;
 type ContactField = "email" | "telefone";
-type ActivePage = "inicio" | "ocorrencias" | "abordagens";
+type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta";
 
 function show(value: string | null | undefined) {
   return value?.trim() || "Não informado";
@@ -217,6 +218,7 @@ export default function DashboardBottomNav({
             {sheet === "more" && (
               <div className="dashboard-menu-options">
                 <button className="dashboard-menu-option" type="button" onClick={() => setSheet("profile")}><span className="dashboard-menu-option-icon"><UserRound size={20} aria-hidden="true" /></span><span><strong>Meu perfil</strong><small>Ver e atualizar seus dados</small></span><ArrowRight size={17} aria-hidden="true" /></button>
+                <a className={`dashboard-menu-option${activePage === "consulta" ? " is-selected" : ""}`} href="#/consulta" onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><Search size={20} aria-hidden="true" /></span><span><strong>Consulta operacional</strong><small>Localizar ocorrências e abordagens anteriores</small></span><ArrowRight size={17} aria-hidden="true" /></a>
                 <button className="dashboard-menu-option" type="button" onClick={openNotifications}><span className="dashboard-menu-option-icon"><Bell size={20} aria-hidden="true" /></span><span><strong>Notificações</strong><small>Abrir seus avisos recentes</small></span><ArrowRight size={17} aria-hidden="true" /></button>
                 <button className="dashboard-menu-option is-danger" type="button" onClick={exit}><span className="dashboard-menu-option-icon is-danger"><LogOut size={20} aria-hidden="true" /></span><span><strong>Sair do sistema</strong><small>Encerrar sua sessão neste aparelho</small></span><ArrowRight size={17} aria-hidden="true" /></button>
               </div>

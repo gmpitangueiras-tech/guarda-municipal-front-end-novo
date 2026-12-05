@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CarFront, CalendarDays, ChevronDown, ClipboardCheck, FileAudio, FileVideo, MapPin, Paperclip, RefreshCw, Search, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
 import PrivateRecordThumbnail from "@/components/PrivateRecordThumbnail";
 import type { PerfilFuncional } from "@/lib/auth";
@@ -75,9 +75,19 @@ export default function Approaches({ profile }: { profile: PerfilFuncional }) {
   const [detail, setDetail] = useState<ApproachItem | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchDraft, setSearchDraft] = useState("");
+  const queryDetailHandled = useRef(false);
 
   const load = useCallback(async (nextPage = 0, append = false) => { setLoading(true); setError(null); try { const result = await loadApproaches(filters, nextPage); setItems((current) => append ? [...current, ...result.items] : result.items); setTotal(result.total); setPage(nextPage); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível carregar as abordagens."); } finally { setLoading(false); } }, [filters]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (queryDetailHandled.current || !items.length) return;
+    const query = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+    const id = query.get("id");
+    if (!id) { queryDetailHandled.current = true; return; }
+    const match = items.find((item) => item.id === id);
+    if (match) setDetail(match);
+    queryDetailHandled.current = true;
+  }, [items]);
   const visibleItems = useMemo(() => items.filter((item) => item.kind === kind), [items, kind]);
   const peopleCount = items.filter((item) => item.kind === "pessoas").length;
   const vehicleCount = items.filter((item) => item.kind === "veiculos").length;
@@ -88,6 +98,6 @@ export default function Approaches({ profile }: { profile: PerfilFuncional }) {
     {filterOpen ? <section className="approaches-filter-panel"><label>Status<select value={filters.status} onChange={(event) => changeFilter({ status: event.target.value })}><option value="">Todos</option><option value="ativa">Em atendimento</option><option value="encerrada">Encerrada</option><option value="finalizada">Finalizada</option><option value="cancelada">Cancelada</option></select></label><label>Regularização<select value={filters.regularizacao} onChange={(event) => changeFilter({ regularizacao: event.target.value })}><option value="">Todas</option><option value="pendente">Pendente</option><option value="regularizado">Regularizada</option><option value="concluido">Concluída</option></select></label><label>De<input type="date" value={filters.de} onChange={(event) => changeFilter({ de: event.target.value })} /></label><label>Até<input type="date" value={filters.ate} onChange={(event) => changeFilter({ ate: event.target.value })} /></label><label className="approach-check"><input type="checkbox" checked={filters.somenteAtivas} onChange={(event) => changeFilter({ somenteAtivas: event.target.checked })} /> Apenas registros ativos</label><button className="approach-clear" type="button" onClick={() => { setFilters(APPROACH_FILTERS_EMPTY); setSearchDraft(""); }}>Limpar filtros</button></section> : null}
     <div className="approach-tabs" role="tablist"><button className={kind === "pessoas" ? "is-active" : ""} type="button" role="tab" aria-selected={kind === "pessoas"} onClick={() => setKind("pessoas")}><UserRound size={17} /> Pessoas <b>{peopleCount || (kind === "pessoas" ? total : 0)}</b></button><button className={kind === "veiculos" ? "is-active" : ""} type="button" role="tab" aria-selected={kind === "veiculos"} onClick={() => setKind("veiculos")}><CarFront size={17} /> Veículos <b>{vehicleCount || (kind === "veiculos" ? total : 0)}</b></button></div>
     {error ? <section className="approaches-state is-error"><p>{error}</p><button type="button" onClick={() => void load(page)}>Tentar novamente</button></section> : loading && !items.length ? <section className="approaches-state"><RefreshCw className="spin" size={22} /><p>Carregando registros protegidos…</p></section> : visibleItems.length ? <><ul className="approach-list">{visibleItems.map((item) => <Card key={`${item.kind}-${item.id}`} item={item} onOpen={() => setDetail(item)} />)}</ul>{page === 0 && total > PAGE_SIZE ? <button className="approach-more" type="button" onClick={() => void load(page + 1, true)} disabled={loading}>{loading ? "Carregando…" : "Carregar mais registros"}</button> : null}</> : <section className="approaches-state"><span className="approaches-state-icon">{kind === "pessoas" ? <UserRound size={21} /> : <CarFront size={21} />}</span><h2>Nenhum registro encontrado</h2><p>Ajuste a busca ou os filtros para consultar outra abordagem.</p></section>}
-    {detail ? <Detail item={detail} onClose={() => setDetail(null)} /> : null}
+    {detail ? <Detail item={detail} onClose={() => { setDetail(null); if (window.location.hash.includes("id=")) window.location.hash = "#/abordagens"; }} /> : null}
   </main>;
 }

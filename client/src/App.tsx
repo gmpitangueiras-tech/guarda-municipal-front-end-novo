@@ -9,6 +9,7 @@ import brasaoGuarda from "./assets/brasao-guarda-pitangueiras.png";
 import AuthenticatedAppShell from "@/components/AuthenticatedAppShell";
 const Approaches = lazy(() => import("./pages/Approaches"));
 const ApproachNew = lazy(() => import("./pages/ApproachNew"));
+const Consulta = lazy(() => import("./pages/Consulta"));
 
 type Screen =
   | "login"
@@ -19,7 +20,8 @@ type Screen =
   | "occurrences"
   | "occurrence-new"
   | "approaches"
-  | "approach-new";
+  | "approach-new"
+  | "consulta";
 
 type ProfileSeed = {
   email?: string | null;
@@ -47,6 +49,7 @@ function readRoute(): Route {
   // A rota de registro vem antes: /ocorrencias/nova não é detalhe de ocorrência.
   if (path.startsWith("/ocorrencias/nova")) return { screen: "occurrence-new", tokenHash: null };
   if (path.startsWith("/abordagens/nova")) return { screen: "approach-new", tokenHash: null };
+  if (path.startsWith("/consulta")) return { screen: "consulta", tokenHash: null };
   if (path.startsWith("/ocorrencias")) return { screen: "occurrences", tokenHash: null };
   if (path.startsWith("/abordagens") || path.startsWith("/pessoas") || path.startsWith("/veiculos")) return { screen: "approaches", tokenHash: null };
   if (path.startsWith("/inicio") || path.startsWith("/painel")) return { screen: "dashboard", tokenHash: null };
@@ -73,14 +76,14 @@ export default function App() {
       }
       if (event === "SIGNED_OUT") {
         setProfile(null);
-        if (["dashboard", "occurrences", "occurrence-new", "approaches", "approach-new"].includes(readRoute().screen))
+        if (["dashboard", "occurrences", "occurrence-new", "approaches", "approach-new", "consulta"].includes(readRoute().screen))
           setRoute({ screen: "login", tokenHash: null });
       }
     })?.data?.subscription;
 
     async function restoreSession() {
       const protectedScreen =
-        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new";
+        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta";
       if (supabase && (startingScreen === "login" || protectedScreen)) {
         const { data, error } = await supabase.auth.getSession();
         if (!active) return;
@@ -93,7 +96,7 @@ export default function App() {
             setProfile(restoredProfile);
             setRoute({
               screen:
-                startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" ? startingScreen : "dashboard",
+                startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" ? startingScreen : "dashboard",
               tokenHash: null,
             });
             if (!protectedScreen) {
@@ -180,13 +183,13 @@ export default function App() {
     );
   }
 
-  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "occurrence-new" || route.screen === "approaches" || route.screen === "approach-new")) {
-    const activePage = route.screen === "dashboard" ? "inicio" : route.screen === "approaches" || route.screen === "approach-new" ? "abordagens" : "ocorrencias";
+  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "occurrence-new" || route.screen === "approaches" || route.screen === "approach-new" || route.screen === "consulta")) {
+    const activePage = route.screen === "dashboard" ? "inicio" : route.screen === "approaches" || route.screen === "approach-new" ? "abordagens" : route.screen === "consulta" ? "consulta" : "ocorrencias";
     const fallback = route.screen === "dashboard"
       ? "Preparando seu painel"
       : route.screen === "occurrences"
         ? "Preparando ocorrências"
-          : route.screen === "approaches" || route.screen === "approach-new" ? "Preparando abordagens" : "Preparando registro";
+          : route.screen === "approaches" || route.screen === "approach-new" ? "Preparando abordagens" : route.screen === "consulta" ? "Preparando consulta" : "Preparando registro";
 
     return (
       <AuthenticatedAppShell
@@ -205,6 +208,8 @@ export default function App() {
             <Approaches profile={profile} />
           ) : route.screen === "approach-new" ? (
             <ApproachNew profile={profile} />
+          ) : route.screen === "consulta" ? (
+            <Consulta profile={profile} />
           ) : (
             <OcorrenciaNova profile={profile} />
           )}
