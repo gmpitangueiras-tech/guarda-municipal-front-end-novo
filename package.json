@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
     "build": "vite build",
+    "test:reports": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/reportsSchema.test.js",
     "preview": "vite preview --host 0.0.0.0 --port 3000"
   },
   "dependencies": {
