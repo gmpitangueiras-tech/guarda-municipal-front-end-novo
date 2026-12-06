@@ -22,6 +22,7 @@ import {
   Save,
   Shield,
   UserRound,
+  UserCog,
   X,
 } from "lucide-react";
 import { updateMyProfile, type PerfilFuncional } from "@/lib/auth";
@@ -29,7 +30,7 @@ import ProfileAvatar from "@/components/ProfileAvatar";
 
 type Sheet = "create" | "more" | "profile" | null;
 type ContactField = "email" | "telefone";
-type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta" | "mural" | "relatorios";
+type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta" | "mural" | "relatorios" | "usuarios";
 
 function show(value: string | null | undefined) {
   return value?.trim() || "Não informado";
@@ -41,6 +42,11 @@ function roleLabel(value: string | null) {
   if (normalized === "admin" || normalized === "administrador") return "Administrador";
   if (normalized === "guarda") return "Guarda Municipal";
   return show(value);
+}
+
+function isAdministrator(profile: PerfilFuncional) {
+  const role = (profile.perfil ?? "").trim().toLowerCase();
+  return role === "administrador" || role === "admin";
 }
 
 function maskEmail(value: string | null) {
@@ -404,6 +410,7 @@ export default function DashboardBottomNav({
                 <a className={`dashboard-menu-option${activePage === "consulta" ? " is-selected" : ""}`} href="#/consulta" onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><Search size={20} aria-hidden="true" /></span><span><strong>Consulta operacional</strong><small>Localizar ocorrências e abordagens anteriores</small></span><ArrowRight size={17} aria-hidden="true" /></a>
                 <a className={`dashboard-menu-option${activePage === "mural" ? " is-selected" : ""}`} href="#/mural" onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><Megaphone size={20} aria-hidden="true" /></span><span><strong>Mural de avisos</strong><small>Comunicados, alertas e informações internas</small></span>{unreadMuralCount !== null && unreadMuralCount > 0 ? <span className="dashboard-menu-unread-count" aria-label={`${unreadMuralCount} avisos não lidos`}>{unreadMuralCount > 99 ? "99+" : unreadMuralCount}</span> : null}<ArrowRight size={17} aria-hidden="true" /></a>
                 <a className={`dashboard-menu-option${activePage === "relatorios" ? " is-selected" : ""}`} href="#/relatorios" aria-current={activePage === "relatorios" ? "page" : undefined} onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><BarChart3 size={20} aria-hidden="true" /></span><span><strong>Relatórios gerenciais</strong><small>Indicadores agregados do período</small></span><ArrowRight size={17} aria-hidden="true" /></a>
+                {isAdministrator(profile) && <a className={`dashboard-menu-option${activePage === "usuarios" ? " is-selected" : ""}`} href="#/usuarios" aria-current={activePage === "usuarios" ? "page" : undefined} onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><UserCog size={20} aria-hidden="true" /></span><span><strong>Gestão de usuários</strong><small>Consultar perfis e situação de acesso</small></span><ArrowRight size={17} aria-hidden="true" /></a>}
                 <button className="dashboard-menu-option" type="button" onClick={openNotifications}><span className="dashboard-menu-option-icon"><Bell size={20} aria-hidden="true" /></span><span><strong>Notificações</strong><small>Abrir seus avisos recentes</small></span><ArrowRight size={17} aria-hidden="true" /></button>
                 <button className="dashboard-menu-option is-danger" type="button" onClick={exit}><span className="dashboard-menu-option-icon is-danger"><LogOut size={20} aria-hidden="true" /></span><span><strong>Sair do sistema</strong><small>Encerrar sua sessão neste aparelho</small></span><ArrowRight size={17} aria-hidden="true" /></button>
               </div>

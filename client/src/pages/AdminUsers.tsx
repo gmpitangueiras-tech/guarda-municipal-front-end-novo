@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, ChevronLeft, ChevronRight, Eye, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck, UserRound, X } from "lucide-react";
+import type { PerfilFuncional } from "@/lib/auth";
+import { AdminUsersError, getAdminUser, listAdminUsers, type AdminUserDetail, type AdminUserListItem } from "@/lib/adminUsers";
+
+const PAGE_SIZE = 10;
+
+function isAdministrator(profile: PerfilFuncional) {
+  return (profile.perfil ?? "").trim().toLowerCase() === "administrador" || (profile.perfil ?? "").trim().toLowerCase() === "admin";
+}
+
+function profileLabel(value: string | null) {
+  if (value === "administrador" || value === "admin") return "Administrador";
+  if (value === "supervisor") return "Supervisor";
+  if (value === "guarda") return "Guarda Municipal";
+  return value || "Não informado";
+}
+
+function statusLabel(value: string | null) {
+  if (value === "ativo") return "Ativo";
+  if (value === "inativo") return "Inativo";
+  if (value === "bloqueado") return "Bloqueado";
+  if (value === "primeiro_acesso") return "Primeiro acesso";
+  return value || "Não informado";
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "Nunca registrado";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Não informado";
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(date);
+}
+
+function displayName(user: AdminUserListItem) {
+  return user.apelido?.trim() || user.nome_completo?.trim() || "Usuário sem nome";
+}
+
+function errorMessage(error: unknown) {
+  if (error instanceof AdminUsersError) return error.message;
+  return "Não foi possível carregar os usuários. Tente novamente.";
+}
+
+function UserCard({ user, onOpen }: { user: AdminUserListItem; onOpen: (id: string) => void }) {
+  return (
+    <article className="admin-user-card">
+      <div className="admin-user-card-avatar" aria-hidden="true"><UserRound size={19} /></div>
+      <div className="admin-user-card-main">
+        <strong>{displayName(user)}</strong>
+        <span>{user.apelido?.trim() && user.nome_completo?.trim() ? user.nome_completo : "Identidade funcional"}</span>
+        <small>{user.matricula ? `Matrícula ${user.matricula}` : "Matrícula não informada"}</small>
+      </div>
+      <div className="admin-user-card-meta">
+        <span className={`admin-status-pill is-${user.status ?? "unknown"}`}>{statusLabel(user.status)}</span>
+        <span>{profileLabel(user.perfil)}</span>
+      </div>
+      <button className="admin-user-view-button" type="button" onClick={() => onOpen(user.id)} aria-label={`Ver detalhes de ${displayName(user)}`}><Eye size={17} /><span>Ver</span></button>
+    </article>
+  );
+}
+
+function DetailPanel({ detail, onClose }: { detail: AdminUserDetail; onClose: () => void }) {
+  return (
+    <div className="admin-detail-backdrop" role="presentation" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="admin-detail-panel" role="dialog" aria-modal="true" aria-labelledby="admin-detail-title">
+        <div className="admin-detail-heading">
+          <div><p className="dashboard-eyebrow">DETALHE MÍNIMO</p><h2 id="admin-detail-title">Dados do usuário</h2></div>
+          <button type="button" className="admin-close-button" onClick={onClose} aria-label="Fechar detalhes"><X size={18} /></button>
+        </div>
+        <div className="admin-detail-identity"><span className="admin-user-card-avatar"><UserRound size={22} /></span><div><strong>{displayName(detail)}</strong><small>{profileLabel(detail.perfil)} · {statusLabel(detail.status)}</small></div></div>
+        <dl className="admin-detail-list">
+          <div><dt>Nome completo</dt><dd>{detail.nome_completo || "Não informado"}</dd></div>
+          <div><dt>Matrícula</dt><dd>{detail.matricula || "Não informada"}</dd></div>
+          <div><dt>E-mail</dt><dd>{detail.email || "Não informado"}</dd></div>
+          <div><dt>Telefone</dt><dd>{detail.telefone || "Não informado"}</dd></div>
+          <div><dt>Último acesso</dt><dd>{formatDate(detail.ultimo_login)}</dd></div>
+        </dl>
+        <p className="admin-privacy-note"><LockKeyhole size={14} aria-hidden="true" /> CPF, credenciais, tokens e identificadores de autenticação não são exibidos.</p>
+      </section>
+    </div>
+  );
+}
+
+export default function AdminUsers({ profile }: { profile: PerfilFuncional }) {
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [perfilFilter, setPerfilFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [users, setUsers] = useState<AdminUserListItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [detail, setDetail] = useState<AdminUserDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await listAdminUsers({ search, perfil: perfilFilter, status: statusFilter, limit: PAGE_SIZE, offset });
+      setUsers(result.data);
+      setTotal(result.count);
+    } catch (loadError) {
+      setUsers([]);
+      setError(loadError);
+    } finally {
+      setLoading(false);
+    }
+  }, [offset, perfilFilter, reloadKey, search, statusFilter]);
+
+  useEffect(() => { void loadUsers(); }, [loadUsers]);
+
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setOffset(0);
+    setSearch(searchInput.trim());
+  }
+
+  function changeFilter(setter: (value: string) => void, value: string) {
+    setOffset(0);
+    setter(value);
+  }
+
+  async function openDetail(id: string) {
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const result = await getAdminUser(id);
+      setDetail(result.data);
+    } catch (loadError) {
+      setDetailError(errorMessage(loadError));
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  if (!isAdministrator(profile)) {
+    return <main className="admin-users-page"><div className="admin-access-denied"><span><LockKeyhole size={26} /></span><p className="dashboard-eyebrow">ÁREA RESTRITA</p><h1>Acesso não autorizado</h1><p>Somente Administradores ativos podem consultar a Gestão de Usuários.</p><a href="#/inicio">Voltar ao início</a></div></main>;
+  }
+
+  const pageNumber = Math.floor(offset / PAGE_SIZE) + 1;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  return (
+    <main className="admin-users-page">
+      <div className="admin-users-container">
+        <header className="admin-users-header">
+          <div><p className="dashboard-eyebrow">CONTROLE ADMINISTRATIVO</p><h1>Gestão de usuários</h1><p>Consulte perfis funcionais e situação de acesso sem expor dados sensíveis.</p></div>
+          <span className="admin-header-badge"><ShieldCheck size={16} /> Administrador</span>
+        </header>
+
+        <section className="admin-users-toolbar" aria-label="Filtros de usuários">
+          <form className="admin-search-form" onSubmit={submitSearch}>
+            <label htmlFor="admin-user-search">Buscar usuário</label>
+            <div><input id="admin-user-search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Nome, apelido ou matrícula" autoComplete="off" /><button type="submit">Buscar</button></div>
+          </form>
+          <div className="admin-filter-grid">
+            <label>Perfil<select value={perfilFilter} onChange={(event) => changeFilter(setPerfilFilter, event.target.value)}><option value="">Todos os perfis</option><option value="guarda">Guarda Municipal</option><option value="supervisor">Supervisor</option><option value="administrador">Administrador</option></select></label>
+            <label>Status<select value={statusFilter} onChange={(event) => changeFilter(setStatusFilter, event.target.value)}><option value="">Todos os status</option><option value="ativo">Ativo</option><option value="inativo">Inativo</option><option value="bloqueado">Bloqueado</option><option value="primeiro_acesso">Primeiro acesso</option></select></label>
+          </div>
+        </section>
+
+        {detailError && <div className="admin-inline-error" role="alert"><AlertCircle size={16} /> <span>{detailError}</span></div>}
+        {error ? <div className="admin-state admin-state-error" role="alert"><AlertCircle size={24} /><strong>{errorMessage(error)}</strong><button type="button" onClick={() => setReloadKey((key) => key + 1)}><RefreshCw size={15} /> Tentar novamente</button></div> : loading ? <div className="admin-state" role="status" aria-live="polite"><LoaderCircle className="spin" size={25} /><span>Carregando usuários com segurança…</span></div> : users.length === 0 ? <div className="admin-state"><UserRound size={28} /><strong>Nenhum usuário encontrado</strong><span>Ajuste a busca ou os filtros para consultar outros registros.</span></div> : <>
+          <div className="admin-results-heading"><span>{total} {total === 1 ? "usuário encontrado" : "usuários encontrados"}</span><button type="button" onClick={() => setReloadKey((key) => key + 1)} aria-label="Atualizar lista"><RefreshCw size={15} /></button></div>
+          <div className="admin-user-list">{users.map((user) => <UserCard key={user.id} user={user} onOpen={openDetail} />)}</div>
+          <nav className="admin-pagination" aria-label="Paginação de usuários"><button type="button" onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} disabled={offset === 0 || loading}><ChevronLeft size={16} /> Anterior</button><span>Página {pageNumber} de {pageCount}</span><button type="button" onClick={() => setOffset(offset + PAGE_SIZE)} disabled={offset + PAGE_SIZE >= total || loading}>Próxima <ChevronRight size={16} /></button></nav>
+        </>}
+        <p className="admin-users-footnote"><LockKeyhole size={14} /> A consulta depende da validação server-side do Administrador ativo. O BO Mobile legado não é alterado por esta tela.</p>
+      </div>
+      {detailLoading && <div className="admin-detail-loading" role="status"><LoaderCircle className="spin" size={20} /> Carregando detalhes…</div>}
+      {detail && <DetailPanel detail={detail} onClose={() => setDetail(null)} />}
+    </main>
+  );
+}

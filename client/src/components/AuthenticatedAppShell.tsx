@@ -5,7 +5,7 @@ import brasaoGuarda from "@/assets/brasao-guarda-pitangueiras.png";
 import DashboardBottomNav from "@/components/DashboardBottomNav";
 import ProfileAvatar from "@/components/ProfileAvatar";
 
-type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta" | "mural" | "relatorios";
+type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta" | "mural" | "relatorios" | "usuarios";
 
 type AuthenticatedAppShellProps = {
   profile: PerfilFuncional;
