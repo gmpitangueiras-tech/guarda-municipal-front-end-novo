@@ -13,6 +13,7 @@ import {
   KeyRound,
   LogOut,
   Mail,
+  Megaphone,
   MoreHorizontal,
   Pencil,
   Phone,
@@ -28,7 +29,7 @@ import ProfileAvatar from "@/components/ProfileAvatar";
 
 type Sheet = "create" | "more" | "profile" | null;
 type ContactField = "email" | "telefone";
-type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta";
+type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta" | "mural";
 
 function show(value: string | null | undefined) {
   return value?.trim() || "Não informado";
@@ -59,12 +60,14 @@ function maskPhone(value: string | null) {
 export default function DashboardBottomNav({
   profile,
   activePage,
+  unreadMuralCount,
   onSignOut,
   onOpenNotifications,
   onProfileUpdated,
 }: {
   profile: PerfilFuncional;
   activePage: ActivePage;
+  unreadMuralCount: number | null;
   onSignOut: () => Promise<void>;
   onOpenNotifications: () => void;
   onProfileUpdated: (profile: PerfilFuncional) => void;
@@ -219,6 +222,7 @@ export default function DashboardBottomNav({
               <div className="dashboard-menu-options">
                 <button className="dashboard-menu-option" type="button" onClick={() => setSheet("profile")}><span className="dashboard-menu-option-icon"><UserRound size={20} aria-hidden="true" /></span><span><strong>Meu perfil</strong><small>Ver e atualizar seus dados</small></span><ArrowRight size={17} aria-hidden="true" /></button>
                 <a className={`dashboard-menu-option${activePage === "consulta" ? " is-selected" : ""}`} href="#/consulta" onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><Search size={20} aria-hidden="true" /></span><span><strong>Consulta operacional</strong><small>Localizar ocorrências e abordagens anteriores</small></span><ArrowRight size={17} aria-hidden="true" /></a>
+                <a className={`dashboard-menu-option${activePage === "mural" ? " is-selected" : ""}`} href="#/mural" onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><Megaphone size={20} aria-hidden="true" /></span><span><strong>Mural de avisos</strong><small>Comunicados, alertas e informações internas</small></span>{unreadMuralCount !== null && unreadMuralCount > 0 ? <span className="dashboard-menu-unread-count" aria-label={`${unreadMuralCount} avisos não lidos`}>{unreadMuralCount > 99 ? "99+" : unreadMuralCount}</span> : null}<ArrowRight size={17} aria-hidden="true" /></a>
                 <button className="dashboard-menu-option" type="button" onClick={openNotifications}><span className="dashboard-menu-option-icon"><Bell size={20} aria-hidden="true" /></span><span><strong>Notificações</strong><small>Abrir seus avisos recentes</small></span><ArrowRight size={17} aria-hidden="true" /></button>
                 <button className="dashboard-menu-option is-danger" type="button" onClick={exit}><span className="dashboard-menu-option-icon is-danger"><LogOut size={20} aria-hidden="true" /></span><span><strong>Sair do sistema</strong><small>Encerrar sua sessão neste aparelho</small></span><ArrowRight size={17} aria-hidden="true" /></button>
               </div>

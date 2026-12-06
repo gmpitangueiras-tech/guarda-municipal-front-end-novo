@@ -5,12 +5,13 @@ import brasaoGuarda from "@/assets/brasao-guarda-pitangueiras.png";
 import DashboardBottomNav from "@/components/DashboardBottomNav";
 import ProfileAvatar from "@/components/ProfileAvatar";
 
-type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta";
+type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta" | "mural";
 
 type AuthenticatedAppShellProps = {
   profile: PerfilFuncional;
   activePage: ActivePage;
   unreadCount: number | null;
+  unreadMuralCount: number | null;
   onSignOut: () => Promise<void>;
   onProfileUpdated: (profile: PerfilFuncional) => void;
   children: ReactNode;
@@ -20,6 +21,7 @@ export default function AuthenticatedAppShell({
   profile,
   activePage,
   unreadCount,
+  unreadMuralCount,
   onSignOut,
   onProfileUpdated,
   children,
@@ -84,6 +86,7 @@ export default function AuthenticatedAppShell({
       <DashboardBottomNav
         profile={profile}
         activePage={activePage}
+        unreadMuralCount={unreadMuralCount}
         onSignOut={onSignOut}
         onOpenNotifications={openNotifications}
         onProfileUpdated={onProfileUpdated}

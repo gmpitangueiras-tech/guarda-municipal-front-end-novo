@@ -20,6 +20,7 @@ const BOMOBILE_URL = `${window.location.origin}/bomobile/`;
 
 function notificationDestination(item: DashboardNotification) {
   const routeText = `${item.tipo ?? ""} ${item.link ?? ""}`.toLowerCase();
+  if (routeText.includes("mural")) return "#/mural";
   const route = routeText.includes("ocorrencia") ? "ocorrencias" : "consulta";
   return route === "ocorrencias" ? "#/ocorrencias" : `${BOMOBILE_URL}#${route}`;
 }

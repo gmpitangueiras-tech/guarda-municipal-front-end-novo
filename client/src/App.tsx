@@ -1,15 +1,17 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import FirstAccess from "./pages/FirstAccess";
 import Home from "./pages/Home";
 import ResetPassword from "./pages/ResetPassword";
 import ResetRequest from "./pages/ResetRequest";
 import { getAuthenticatedProfile, signOut, type PerfilFuncional } from "./lib/auth";
 import { supabase } from "./lib/supabase";
+import { countUnreadMuralNotices } from "./lib/mural";
 import brasaoGuarda from "./assets/brasao-guarda-pitangueiras.png";
 import AuthenticatedAppShell from "@/components/AuthenticatedAppShell";
 const Approaches = lazy(() => import("./pages/Approaches"));
 const ApproachNew = lazy(() => import("./pages/ApproachNew"));
 const Consulta = lazy(() => import("./pages/Consulta"));
+const Mural = lazy(() => import("./pages/Mural"));
 
 type Screen =
   | "login"
@@ -21,7 +23,8 @@ type Screen =
   | "occurrence-new"
   | "approaches"
   | "approach-new"
-  | "consulta";
+  | "consulta"
+  | "mural";
 
 type ProfileSeed = {
   email?: string | null;
@@ -49,6 +52,7 @@ function readRoute(): Route {
   // A rota de registro vem antes: /ocorrencias/nova não é detalhe de ocorrência.
   if (path.startsWith("/ocorrencias/nova")) return { screen: "occurrence-new", tokenHash: null };
   if (path.startsWith("/abordagens/nova")) return { screen: "approach-new", tokenHash: null };
+  if (path === "mural" || path.startsWith("/mural")) return { screen: "mural", tokenHash: null };
   if (path.startsWith("/consulta")) return { screen: "consulta", tokenHash: null };
   if (path.startsWith("/ocorrencias")) return { screen: "occurrences", tokenHash: null };
   if (path.startsWith("/abordagens") || path.startsWith("/pessoas") || path.startsWith("/veiculos")) return { screen: "approaches", tokenHash: null };
@@ -61,8 +65,32 @@ export default function App() {
   const [profileSeed, setProfileSeed] = useState<ProfileSeed>({});
   const [profile, setProfile] = useState<PerfilFuncional | null>(null);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState<number | null>(null);
+  const [unreadMuralCount, setUnreadMuralCount] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
+  const muralBadgeRevision = useRef(0);
+
+  const handleMuralUnreadCountChange = useCallback((count: number) => {
+    muralBadgeRevision.current += 1;
+    setUnreadMuralCount(count);
+  }, []);
+
+  useEffect(() => {
+    if (!profile) {
+      muralBadgeRevision.current += 1;
+      setUnreadMuralCount(null);
+      return;
+    }
+    const revision = ++muralBadgeRevision.current;
+    void countUnreadMuralNotices().then((count) => {
+      if (muralBadgeRevision.current === revision) setUnreadMuralCount(count);
+    }).catch(() => {
+      if (muralBadgeRevision.current === revision) setUnreadMuralCount(null);
+    });
+    return () => {
+      if (muralBadgeRevision.current === revision) muralBadgeRevision.current += 1;
+    };
+  }, [profile?.id]);
 
   useEffect(() => {
     let active = true;
@@ -76,14 +104,14 @@ export default function App() {
       }
       if (event === "SIGNED_OUT") {
         setProfile(null);
-        if (["dashboard", "occurrences", "occurrence-new", "approaches", "approach-new", "consulta"].includes(readRoute().screen))
+        if (["dashboard", "occurrences", "occurrence-new", "approaches", "approach-new", "consulta", "mural"].includes(readRoute().screen))
           setRoute({ screen: "login", tokenHash: null });
       }
     })?.data?.subscription;
 
     async function restoreSession() {
       const protectedScreen =
-        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta";
+        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural";
       if (supabase && (startingScreen === "login" || protectedScreen)) {
         const { data, error } = await supabase.auth.getSession();
         if (!active) return;
@@ -96,7 +124,7 @@ export default function App() {
             setProfile(restoredProfile);
             setRoute({
               screen:
-                startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" ? startingScreen : "dashboard",
+                startingScreen === "occurrences" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" ? startingScreen : "dashboard",
               tokenHash: null,
             });
             if (!protectedScreen) {
@@ -135,6 +163,8 @@ export default function App() {
     await signOut();
     setProfile(null);
     setUnreadNotificationCount(null);
+    muralBadgeRevision.current += 1;
+    setUnreadMuralCount(null);
     setNotice("Você saiu do sistema com segurança.");
     goTo("login");
   }
@@ -183,19 +213,20 @@ export default function App() {
     );
   }
 
-  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "occurrence-new" || route.screen === "approaches" || route.screen === "approach-new" || route.screen === "consulta")) {
-    const activePage = route.screen === "dashboard" ? "inicio" : route.screen === "approaches" || route.screen === "approach-new" ? "abordagens" : route.screen === "consulta" ? "consulta" : "ocorrencias";
+  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "occurrence-new" || route.screen === "approaches" || route.screen === "approach-new" || route.screen === "consulta" || route.screen === "mural")) {
+    const activePage = route.screen === "dashboard" ? "inicio" : route.screen === "approaches" || route.screen === "approach-new" ? "abordagens" : route.screen === "consulta" ? "consulta" : route.screen === "mural" ? "mural" : "ocorrencias";
     const fallback = route.screen === "dashboard"
       ? "Preparando seu painel"
       : route.screen === "occurrences"
         ? "Preparando ocorrências"
-          : route.screen === "approaches" || route.screen === "approach-new" ? "Preparando abordagens" : route.screen === "consulta" ? "Preparando consulta" : "Preparando registro";
+          : route.screen === "approaches" || route.screen === "approach-new" ? "Preparando abordagens" : route.screen === "consulta" ? "Preparando consulta" : route.screen === "mural" ? "Preparando o Mural" : "Preparando registro";
 
     return (
       <AuthenticatedAppShell
         profile={profile}
         activePage={activePage}
         unreadCount={unreadNotificationCount}
+        unreadMuralCount={unreadMuralCount}
         onSignOut={handleSignOut}
         onProfileUpdated={setProfile}
       >
@@ -208,6 +239,8 @@ export default function App() {
             <Approaches profile={profile} />
           ) : route.screen === "approach-new" ? (
             <ApproachNew profile={profile} />
+          ) : route.screen === "mural" ? (
+            <Mural profile={profile} onUnreadCountChange={handleMuralUnreadCountChange} />
           ) : route.screen === "consulta" ? (
             <Consulta profile={profile} />
           ) : (
