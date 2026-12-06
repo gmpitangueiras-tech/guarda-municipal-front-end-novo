@@ -112,4 +112,15 @@ GRANT EXECUTE
 COMMENT ON FUNCTION public.gm_update_my_profile(text, text) IS
   'Atualiza somente apelido e telefone do perfil ativo ligado a auth.uid(); sem profileId de cliente; retorna allowlist para Meu Perfil.';
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
+
+
+-- Atualização de estado (2026-12-06): o status inicial de proposta/não aplicada
+-- registrado no cabeçalho é histórico e foi supersedido. Aplicada ao projeto ativo
+-- via Supabase MCP como migration gm_update_my_profile, versão 20261206143425.
+-- A cópia canônica versionada está em
+-- supabase/migrations/20261206143425_gm_update_my_profile.sql.
+-- A execução incluiu NOTIFY pgrst, 'reload schema'. Nenhum grant de tabela,
+-- policy/RLS geral ou fluxo do BO Mobile foi modificado.

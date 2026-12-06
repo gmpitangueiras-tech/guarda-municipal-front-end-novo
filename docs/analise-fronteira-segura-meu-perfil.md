@@ -53,3 +53,14 @@ A policy efetiva de `UPDATE` limita a linha ao perfil da sessão ativa e exige q
 - Nenhuma policy/RLS, grant, RPC ou migration foi alterada no projeto ativo.
 - No código do Novo App foram alterados localmente o helper de atualização (RPC fail-closed, sem `profileId`/e-mail e com validação/erro de rede) e o formulário (e-mail read-only, limite de telefone e payload apenas de apelido/telefone); a proposta SQL e esta análise/plano/contrato permanecem em documentação local. O redesenho completo de layout/acessibilidade continua na Fase 3.
 - A migração geral de RLS, o BO Mobile e outros dados operacionais permaneceram intocados.
+
+
+## Atualização após aplicação (2026-12-06)
+
+- A migration pontual `gm_update_my_profile` foi aplicada ao projeto ativo via Supabase MCP e registrada como versão `20261206143425`. A função não foi exercitada com dados de uma conta real.
+- Verificação de catálogo: assinatura `p_apelido text, p_telefone text`; `SECURITY DEFINER`, owner `postgres`, `search_path` vazio; `auth.uid()` presente; execução efetiva permitida a `authenticated` e negada a `anon` e `service_role`.
+- O SQL emite `NOTIFY pgrst, 'reload schema'` após criar a RPC. Os grants diretos de UPDATE em `usuarios`, as policies/RLS e o BO Mobile não foram alterados.
+- Smoke test anônimo pela API PostgREST retornou HTTP `401` / SQLSTATE `42501`, `permission denied for function gm_update_my_profile`; isso confirma que a rota reconhece a função e bloqueia `anon`. A chamada não acessou nem alterou perfil.
+- O front-end publicado já chama a função e o `VITE_SUPABASE_URL` configurado aponta para o projeto ativo. A operação deve ser validada por usuário autenticado de teste; nenhuma linha pessoal foi lida ou usada para smoke test.
+- A migration local `20261206123000_gm_reports_aggregates.sql` ainda não aparece no histórico remoto. Por isso não foi executado `db push`; a migration canônica desta função está em `supabase/migrations/20261206143425_gm_update_my_profile.sql` e, por ora, permanece apenas no workspace local.
+- A preservação dos grants legados continua uma limitação: a RPC é o caminho usado pelo Novo App, mas não é a única via direta de escrita compatível no banco.

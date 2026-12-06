@@ -87,3 +87,8 @@
 - Foto: `client/src/components/ProfileAvatar.tsx`.
 - Recuperação: `client/src/pages/ResetRequest.tsx`, `client/src/pages/ResetPassword.tsx`, `supabase/README-auth.md`.
 - Legado é referência somente leitura: `/home/ubuntu/work/bomobile/js/modules/perfil.js`.
+
+
+## Atualização de estado do backend (2026-12-06)
+
+A RPC `gm_update_my_profile(p_apelido,p_telefone)` foi aplicada ao projeto Supabase ativo como migration `20261206143425_gm_update_my_profile`. A gravação de apelido/telefone está habilitada para sessão `authenticated` e perfil ativo; matrícula, nome oficial, papel, status, e-mail, avatar e senha continuam fora do payload. Os grants legados permanecem por compatibilidade com o BO Mobile. A confirmação ponta a ponta de uma gravação deve ser feita na Fase 4 com conta de teste, nunca usando dados operacionais reais; o estado offline ainda bloqueia o botão Salvar.
