@@ -21,7 +21,6 @@ export type LoginResult =
 
 export type ProfileUpdateInput = {
   apelido: string;
-  email: string;
   telefone: string;
 };
 
@@ -239,48 +238,44 @@ export async function signOut(): Promise<void> {
   if (supabase) await supabase.auth.signOut({ scope: "local" });
 }
 
-/** Atualiza apenas os dados de contato e o nome de guerra do próprio GM. */
+/** Atualiza apelido/telefone via RPC que deriva a identidade de auth.uid(). */
 export async function updateMyProfile(
-  profileId: string,
   input: ProfileUpdateInput,
-): Promise<{ success: true; profile: PerfilFuncional; emailConfirmationPending: boolean } | { success: false; error: string }> {
+): Promise<{ success: true; profile: PerfilFuncional } | { success: false; error: string }> {
   if (!supabase) return { success: false, error: "Serviço de perfil indisponível." };
 
-  const apelido = input.apelido.trim().slice(0, 80);
-  const email = input.email.trim().toLowerCase();
-  const telefone = input.telefone.trim().slice(0, 30);
+  const apelido = input.apelido.trim();
+  const telefone = input.telefone.trim();
   if (apelido.length > 0 && apelido.length < 2) return { success: false, error: "O nome de guerra precisa ter pelo menos 2 caracteres." };
-  if (!/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email) || email.length > 160) {
-    return { success: false, error: "Informe um e-mail válido." };
+  if (apelido.length > 80) return { success: false, error: "O nome de guerra pode ter no máximo 80 caracteres." };
+  if (telefone.length > 30) {
+    return { success: false, error: "O telefone pode ter no máximo 30 caracteres." };
   }
 
-  const { data: currentUser } = await supabase.auth.getUser();
-  let emailConfirmationPending = false;
-  if (currentUser.user?.email && currentUser.user.email.toLowerCase() !== email) {
-    const { error } = await supabase.auth.updateUser({ email });
+  try {
+    const { data, error } = await supabase.rpc("gm_update_my_profile", {
+      p_apelido: apelido || null,
+      p_telefone: telefone || null,
+    });
+
     if (error) {
-      if (/already registered|already exists|duplicate/i.test(error.message)) {
-        return { success: false, error: "Este e-mail já está vinculado a outra conta." };
+      if (error.code === "PGRST202") {
+        return { success: false, error: "A atualização segura do perfil ainda não está habilitada no servidor. Seus dados não foram alterados." };
       }
-      return { success: false, error: "Não foi possível solicitar a alteração do e-mail." };
+      if (error.code === "42501") {
+        return { success: false, error: "Sua sessão ou perfil não está ativo para esta alteração. Entre novamente ou procure a administração." };
+      }
+      return { success: false, error: "Não foi possível salvar seu perfil com segurança. Confira a conexão e tente novamente." };
     }
-    emailConfirmationPending = true;
+
+    const profile = toProfile(data as Partial<PerfilFuncional> | null);
+    if (!profile || profile.status !== "ativo") {
+      return { success: false, error: "O servidor não confirmou o perfil atualizado. Recarregue e confira os dados antes de tentar novamente." };
+    }
+    return { success: true, profile };
+  } catch {
+    return { success: false, error: NETWORK_ERROR };
   }
-
-  const { data, error } = await supabase
-    .from("usuarios")
-    .update({ apelido: apelido || null, email, telefone: telefone || null })
-    .eq("id", profileId)
-    .select("id,nome_completo,matricula,apelido,email,telefone,perfil,status,primeiro_acesso,senha_personalizada,foto_url")
-    .single();
-
-  if (error || !data) {
-    return { success: false, error: "Não foi possível salvar seu perfil. Confira a conexão e tente novamente." };
-  }
-
-  const profile = toProfile(data as Partial<PerfilFuncional>);
-  if (!profile) return { success: false, error: "O perfil salvo retornou dados incompletos." };
-  return { success: true, profile, emailConfirmationPending };
 }
 
 /** Recupera o perfil funcional ligado à sessão Supabase atual. */
