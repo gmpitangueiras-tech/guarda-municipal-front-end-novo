@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, ChevronLeft, ChevronRight, Eye, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck, UserRound, X } from "lucide-react";
 import type { PerfilFuncional } from "@/lib/auth";
 import { AdminUsersError, getAdminUser, listAdminUsers, type AdminUserDetail, type AdminUserListItem } from "@/lib/adminUsers";
@@ -94,25 +94,33 @@ export default function AdminUsers({ profile }: { profile: PerfilFuncional }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const listRequestRef = useRef(0);
+  const detailRequestRef = useRef(0);
 
   const loadUsers = useCallback(async () => {
+    const requestId = ++listRequestRef.current;
     setLoading(true);
     setError(null);
     try {
       const result = await listAdminUsers({ search, perfil: perfilFilter, status: statusFilter, limit: PAGE_SIZE, offset });
+      if (requestId !== listRequestRef.current) return;
       setUsers(result.data);
       setTotal(result.count);
     } catch (loadError) {
-      setUsers([]);
+      if (loadError instanceof DOMException && loadError.name === "AbortError") return;
+      if (requestId !== listRequestRef.current) return;
       setError(loadError);
     } finally {
-      setLoading(false);
+      if (requestId === listRequestRef.current) setLoading(false);
     }
   }, [offset, perfilFilter, reloadKey, search, statusFilter]);
 
-  useEffect(() => { void loadUsers(); }, [loadUsers]);
+  useEffect(() => {
+    void loadUsers();
+    return () => { listRequestRef.current += 1; };
+  }, [loadUsers]);
 
-  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setOffset(0);
     setSearch(searchInput.trim());
@@ -124,15 +132,20 @@ export default function AdminUsers({ profile }: { profile: PerfilFuncional }) {
   }
 
   async function openDetail(id: string) {
+    const requestId = ++detailRequestRef.current;
+    setDetail(null);
     setDetailError(null);
     setDetailLoading(true);
     try {
       const result = await getAdminUser(id);
+      if (requestId !== detailRequestRef.current) return;
       setDetail(result.data);
     } catch (loadError) {
+      if (loadError instanceof DOMException && loadError.name === "AbortError") return;
+      if (requestId !== detailRequestRef.current) return;
       setDetailError(errorMessage(loadError));
     } finally {
-      setDetailLoading(false);
+      if (requestId === detailRequestRef.current) setDetailLoading(false);
     }
   }
 
@@ -163,8 +176,9 @@ export default function AdminUsers({ profile }: { profile: PerfilFuncional }) {
         </section>
 
         {detailError && <div className="admin-inline-error" role="alert"><AlertCircle size={16} /> <span>{detailError}</span></div>}
-        {error ? <div className="admin-state admin-state-error" role="alert"><AlertCircle size={24} /><strong>{errorMessage(error)}</strong><button type="button" onClick={() => setReloadKey((key) => key + 1)}><RefreshCw size={15} /> Tentar novamente</button></div> : loading ? <div className="admin-state" role="status" aria-live="polite"><LoaderCircle className="spin" size={25} /><span>Carregando usuários com segurança…</span></div> : users.length === 0 ? <div className="admin-state"><UserRound size={28} /><strong>Nenhum usuário encontrado</strong><span>Ajuste a busca ou os filtros para consultar outros registros.</span></div> : <>
-          <div className="admin-results-heading"><span>{total} {total === 1 ? "usuário encontrado" : "usuários encontrados"}</span><button type="button" onClick={() => setReloadKey((key) => key + 1)} aria-label="Atualizar lista"><RefreshCw size={15} /></button></div>
+        {error && users.length === 0 ? <div className="admin-state admin-state-error" role="alert"><AlertCircle size={24} /><strong>{errorMessage(error)}</strong><button type="button" onClick={() => setReloadKey((key) => key + 1)}><RefreshCw size={15} /> Tentar novamente</button></div> : loading && users.length === 0 ? <div className="admin-state" role="status" aria-live="polite"><LoaderCircle className="spin" size={25} /><span>Carregando usuários com segurança…</span></div> : users.length === 0 ? <div className="admin-state"><UserRound size={28} /><strong>Nenhum usuário encontrado</strong><span>Ajuste a busca ou os filtros para consultar outros registros.</span></div> : <>
+          {error && <div className="admin-inline-error" role="alert"><AlertCircle size={16} /> <span>{errorMessage(error)}</span><button type="button" onClick={() => setReloadKey((key) => key + 1)}>Tentar novamente</button></div>}
+          <div className="admin-results-heading"><span>{loading ? "Atualizando consulta…" : `${total} ${total === 1 ? "usuário encontrado" : "usuários encontrados"}`}</span><button type="button" onClick={() => setReloadKey((key) => key + 1)} aria-label="Atualizar lista" disabled={loading}><RefreshCw className={loading ? "spin" : undefined} size={15} /></button></div>
           <div className="admin-user-list">{users.map((user) => <UserCard key={user.id} user={user} onOpen={openDetail} />)}</div>
           <nav className="admin-pagination" aria-label="Paginação de usuários"><button type="button" onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} disabled={offset === 0 || loading}><ChevronLeft size={16} /> Anterior</button><span>Página {pageNumber} de {pageCount}</span><button type="button" onClick={() => setOffset(offset + PAGE_SIZE)} disabled={offset + PAGE_SIZE >= total || loading}>Próxima <ChevronRight size={16} /></button></nav>
         </>}
