@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, ChevronLeft, ChevronRight, Eye, LoaderCircle, LockKeyhole, RefreshCw, ShieldCheck, UserRound, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Eye, LoaderCircle, LockKeyhole, Pencil, RefreshCw, Save, ShieldCheck, UserRound, X } from "lucide-react";
 import type { PerfilFuncional } from "@/lib/auth";
-import { AdminUsersError, getAdminUser, listAdminUsers, type AdminUserDetail, type AdminUserListItem } from "@/lib/adminUsers";
+import { AdminUsersError, getAdminUser, listAdminUsers, updateAdminUser, type AdminUserDetail, type AdminUserListItem } from "@/lib/adminUsers";
 
 const PAGE_SIZE = 10;
 
@@ -58,22 +58,70 @@ function UserCard({ user, onOpen }: { user: AdminUserListItem; onOpen: (id: stri
   );
 }
 
-function DetailPanel({ detail, onClose }: { detail: AdminUserDetail; onClose: () => void }) {
+function DetailPanel({ detail, onClose, onSaved }: { detail: AdminUserDetail; onClose: () => void; onSaved: (user: AdminUserListItem) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [form, setForm] = useState({ nome_completo: detail.nome_completo ?? "", apelido: detail.apelido ?? "", matricula: detail.matricula ?? "", telefone: "" });
+
+  function changeField(field: keyof typeof form, value: string) {
+    setSaved(false);
+    setSaveError(null);
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setSaved(false);
+    setSaveError(null);
+    try {
+      const result = await updateAdminUser({
+        id: detail.id,
+        nome_completo: form.nome_completo,
+        apelido: form.apelido,
+        matricula: form.matricula,
+        ...(form.telefone.trim() ? { telefone: form.telefone } : {}),
+      });
+      onSaved(result.data);
+      setEditing(false);
+      setSaved(true);
+    } catch (error) {
+      setSaveError(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="admin-detail-backdrop" role="presentation" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="admin-detail-panel" role="dialog" aria-modal="true" aria-labelledby="admin-detail-title">
         <div className="admin-detail-heading">
-          <div><p className="dashboard-eyebrow">DETALHE MÍNIMO</p><h2 id="admin-detail-title">Dados do usuário</h2></div>
+          <div><p className="dashboard-eyebrow">{editing ? "EDIÇÃO CONTROLADA" : "DETALHE MÍNIMO"}</p><h2 id="admin-detail-title">Dados do usuário</h2></div>
           <button type="button" className="admin-close-button" onClick={onClose} aria-label="Fechar detalhes"><X size={18} /></button>
         </div>
         <div className="admin-detail-identity"><span className="admin-user-card-avatar"><UserRound size={22} /></span><div><strong>{displayName(detail)}</strong><small>{profileLabel(detail.perfil)} · {statusLabel(detail.status)}</small></div></div>
-        <dl className="admin-detail-list">
-          <div><dt>Nome completo</dt><dd>{detail.nome_completo || "Não informado"}</dd></div>
-          <div><dt>Matrícula</dt><dd>{detail.matricula || "Não informada"}</dd></div>
-          <div><dt>E-mail</dt><dd>{detail.email || "Não informado"}</dd></div>
-          <div><dt>Telefone</dt><dd>{detail.telefone || "Não informado"}</dd></div>
-          <div><dt>Último acesso</dt><dd>{formatDate(detail.ultimo_login)}</dd></div>
-        </dl>
+        {editing ? <form className="admin-edit-form" onSubmit={save}>
+          <label>Nome completo<input value={form.nome_completo} onChange={(event) => changeField("nome_completo", event.target.value)} maxLength={160} required /></label>
+          <label>Apelido<input value={form.apelido} onChange={(event) => changeField("apelido", event.target.value)} maxLength={80} /></label>
+          <label>Matrícula<input value={form.matricula} onChange={(event) => changeField("matricula", event.target.value)} maxLength={40} /></label>
+          <label>Telefone<input value={form.telefone} onChange={(event) => changeField("telefone", event.target.value)} maxLength={30} placeholder="Deixe vazio para manter o atual" inputMode="tel" /></label>
+          <p className="admin-edit-hint">E-mail, perfil, situação e CPF não podem ser alterados nesta ação.</p>
+          {saveError && <div className="admin-inline-error" role="alert"><AlertCircle size={15} /> <span>{saveError}</span></div>}
+          <div className="admin-edit-actions"><button type="button" className="admin-secondary-button" onClick={() => { setEditing(false); setSaveError(null); }}>Cancelar</button><button type="submit" className="admin-primary-button" disabled={saving}>{saving ? <LoaderCircle className="spin" size={15} /> : <Save size={15} />} {saving ? "Salvando…" : "Salvar alterações"}</button></div>
+        </form> : <>
+          <dl className="admin-detail-list">
+            <div><dt>Nome completo</dt><dd>{detail.nome_completo || "Não informado"}</dd></div>
+            <div><dt>Apelido</dt><dd>{detail.apelido || "Não informado"}</dd></div>
+            <div><dt>Matrícula</dt><dd>{detail.matricula || "Não informada"}</dd></div>
+            <div><dt>E-mail</dt><dd>{detail.email || "Não informado"}</dd></div>
+            <div><dt>Telefone</dt><dd>{detail.telefone || "Não informado"}</dd></div>
+            <div><dt>Último acesso</dt><dd>{formatDate(detail.ultimo_login)}</dd></div>
+          </dl>
+          {saved && <p className="admin-success-note" role="status"><CheckCircle2 size={14} /> Alterações salvas com segurança.</p>}
+          <button type="button" className="admin-primary-button admin-edit-trigger" onClick={() => { setSaved(false); setEditing(true); }}><Pencil size={15} /> Editar dados funcionais</button>
+        </>}
         <p className="admin-privacy-note"><LockKeyhole size={14} aria-hidden="true" /> CPF, credenciais, tokens e identificadores de autenticação não são exibidos.</p>
       </section>
     </div>
@@ -149,6 +197,11 @@ export default function AdminUsers({ profile }: { profile: PerfilFuncional }) {
     }
   }
 
+  function handleSaved(user: AdminUserListItem) {
+    setUsers((current) => current.map((item) => item.id === user.id ? { ...item, ...user } : item));
+    setDetail((current) => current ? { ...current, ...user } : current);
+  }
+
   if (!isAdministrator(profile)) {
     return <main className="admin-users-page"><div className="admin-access-denied"><span><LockKeyhole size={26} /></span><p className="dashboard-eyebrow">ÁREA RESTRITA</p><h1>Acesso não autorizado</h1><p>Somente Administradores ativos podem consultar a Gestão de Usuários.</p><a href="#/inicio">Voltar ao início</a></div></main>;
   }
@@ -185,7 +238,7 @@ export default function AdminUsers({ profile }: { profile: PerfilFuncional }) {
         <p className="admin-users-footnote"><LockKeyhole size={14} /> A consulta depende da validação server-side do Administrador ativo. O BO Mobile legado não é alterado por esta tela.</p>
       </div>
       {detailLoading && <div className="admin-detail-loading" role="status"><LoaderCircle className="spin" size={20} /> Carregando detalhes…</div>}
-      {detail && <DetailPanel detail={detail} onClose={() => setDetail(null)} />}
+      {detail && <DetailPanel detail={detail} onClose={() => setDetail(null)} onSaved={handleSaved} />}
     </main>
   );
 }

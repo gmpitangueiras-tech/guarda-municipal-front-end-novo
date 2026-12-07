@@ -5282,3 +5282,20 @@ input:focus-visible {
   .admin-inline-error { align-items: flex-start; flex-wrap: wrap; }
   .admin-inline-error button { margin-left: 23px; }
 }
+
+/* Gestão de usuários — Fase 6: edição controlada */
+.admin-edit-form { display: grid; gap: 11px; margin-top: 16px; }
+.admin-edit-form label { display: grid; gap: 5px; color: #6f8292; font-size: 10px; font-weight: 800; }
+.admin-edit-form input { width: 100%; min-height: 40px; padding: 9px 10px; color: #2d4a60; border: 1px solid #d9e4ec; border-radius: 9px; outline: none; background: #fbfdfe; font: inherit; font-size: 12px; }
+.admin-edit-form input:focus { border-color: #5c91b6; box-shadow: 0 0 0 3px rgba(76,139,181,.12); }
+.admin-edit-hint { margin: 1px 0 0; color: #81919e; font-size: 10px; line-height: 1.45; }
+.admin-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 3px; }
+.admin-primary-button, .admin-secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 11px; border-radius: 9px; font-size: 10px; font-weight: 800; cursor: pointer; }
+.admin-primary-button { color: #fff; border: 1px solid #2e6d99; background: #347ba9; }
+.admin-primary-button:hover { background: #28688f; }
+.admin-primary-button:disabled { opacity: .62; cursor: wait; }
+.admin-secondary-button { color: #547087; border: 1px solid #d5e1e9; background: #fff; }
+.admin-secondary-button:hover { background: #f3f8fb; }
+.admin-edit-trigger { width: 100%; margin-top: 15px; }
+.admin-success-note { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: #327457; font-size: 10px; font-weight: 800; }
+@media (max-width: 640px) { .admin-edit-actions { justify-content: stretch; } .admin-edit-actions > * { flex: 1; } }

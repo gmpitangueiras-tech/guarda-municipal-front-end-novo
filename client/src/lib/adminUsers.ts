@@ -18,6 +18,16 @@ export type AdminUserDetail = AdminUserListItem & {
   criado_em: string | null;
 };
 
+export type AdminUserUpdateInput = {
+  id: string;
+  nome_completo?: string;
+  apelido?: string;
+  matricula?: string;
+  telefone?: string;
+};
+
+export type AdminUserUpdateResult = { success: true; data: AdminUserListItem; replayed?: boolean };
+
 export type AdminUserListFilters = {
   search?: string;
   perfil?: string;
@@ -55,7 +65,7 @@ export class AdminUsersError extends Error {
   }
 }
 
-type ApiSuccess = AdminUserListResult | AdminUserDetailResult;
+type ApiSuccess = AdminUserListResult | AdminUserDetailResult | AdminUserUpdateResult;
 type ApiFailure = { success?: false; code?: string; error?: string };
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -103,7 +113,7 @@ function classifyError(status: number, code: string, action: string): { kind: Ad
   return { kind: "unknown", retryable: true, message: "Não foi possível concluir a consulta de usuários." };
 }
 
-async function callAdminUsers<T extends ApiSuccess>(action: string, payload: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+async function callAdminUsers<T extends ApiSuccess>(action: string, payload: Record<string, unknown>, signal?: AbortSignal, idempotencyKey?: string): Promise<T> {
   if (!supabase || !supabaseUrl || !supabaseAnonKey) {
     throw new AdminUsersError("O serviço administrativo não está configurado.", "service_unavailable", 0, "unavailable", false);
   }
@@ -126,6 +136,7 @@ async function callAdminUsers<T extends ApiSuccess>(action: string, payload: Rec
           apikey: supabaseAnonKey,
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
+          ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
         },
         body: JSON.stringify({ action, ...payload }),
         signal: request.signal,
@@ -170,4 +181,10 @@ export function listAdminUsers(filters: AdminUserListFilters = {}, signal?: Abor
 
 export function getAdminUser(id: string, signal?: AbortSignal) {
   return callAdminUsers<AdminUserDetailResult>("get_user", { id }, signal);
+}
+
+export function updateAdminUser(input: AdminUserUpdateInput, signal?: AbortSignal) {
+  const { id, ...fields } = input;
+  const idempotencyKey = crypto.randomUUID();
+  return callAdminUsers<AdminUserUpdateResult>("update_user", { id, ...fields }, signal, idempotencyKey);
 }
