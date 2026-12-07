@@ -1,6 +1,6 @@
--- PROPOSTA LOCAL — NÃO APLICADA NO SUPABASE.
--- Gestão de Usuários / Fase 2.
--- A aplicação exige autorização específica depois da revisão do contrato.
+-- Migration aplicada no projeto Supabase wswezvcxfljzcttpqkch em 2026-12-07.
+-- Gestão de Usuários / Fase 5 — estrutura aditiva de idempotência.
+-- A função admin-users ainda não usa esta tabela para mutações; as mutações permanecem bloqueadas.
 
 create table if not exists public.gm_admin_user_operations (
   id uuid primary key default gen_random_uuid(),

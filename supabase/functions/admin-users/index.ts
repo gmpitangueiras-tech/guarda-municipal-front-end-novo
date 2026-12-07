@@ -3,8 +3,9 @@ import { createClient, type SupabaseClient, type User } from "npm:@supabase/supa
 /**
  * Gestão de Usuários — fronteira server-side da Fase 2.
  *
- * Esta função ainda não foi publicada no projeto remoto.
- * O deploy deve usar verify_jwt=true e nunca expor SERVICE_ROLE_KEY ao browser.
+ * A Fase 5 publica somente consulta e detalhe.
+ * Mutações permanecem bloqueadas até a idempotência ser integrada ao fluxo.
+ * O deploy usa verify_jwt=true e nunca expõe SERVICE_ROLE_KEY ao browser.
  */
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -37,6 +38,7 @@ const DETAIL_FIELDS = `${LIST_FIELDS},email,telefone,criado_em`;
 const VALID_PROFILES = new Set(["guarda", "supervisor", "administrador"]);
 const VALID_STATUSES = new Set(["ativo", "inativo", "bloqueado", "primeiro_acesso"]);
 const EDITABLE_FIELDS = new Set(["nome_completo", "apelido", "matricula", "telefone"]);
+const READ_ONLY_ACTIONS = new Set(["list_users", "get_user"]);
 
 class ApiError extends Error {
   status: number;
@@ -432,6 +434,10 @@ Deno.serve(async (req: Request) => {
     const body = await parseBody(req);
     const context = await requireAdmin(req);
     const action = normalizeText(body.action, 40).toLowerCase();
+
+    if (!READ_ONLY_ACTIONS.has(action)) {
+      throw new ApiError(503, "operation_not_ready", "Esta operação administrativa ainda não está habilitada para produção.");
+    }
 
     switch (action) {
       case "list_users": return json(req, await listUsers(context, body));
