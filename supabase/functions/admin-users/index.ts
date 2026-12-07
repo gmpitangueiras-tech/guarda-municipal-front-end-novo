@@ -372,7 +372,7 @@ async function updateUser(context: AdminContext, body: Record<string, unknown>) 
 
   const patch: Record<string, string | null> = {};
   for (const [key, value] of Object.entries(body)) {
-    if (key === "id" || key === "action") continue;
+    if (key === "id" || key === "action" || key === "expected_atualizado_em") continue;
     if (!EDITABLE_FIELDS.has(key)) throw new ApiError(400, "field_not_allowed", `O campo ${key} não pode ser alterado nesta operação.`);
     const normalized = normalizeText(value, key === "nome_completo" ? 160 : key === "matricula" ? 40 : key === "telefone" ? 30 : 80);
     if (key === "nome_completo" && normalized.length < 3) throw new ApiError(400, "invalid_name", "Informe o nome completo.");
@@ -389,9 +389,11 @@ async function updateUser(context: AdminContext, body: Record<string, unknown>) 
     .update({ ...patch, atualizado_por: context.actor.id })
     .eq("id", id)
     .is("deleted_at", null)
+    .eq("atualizado_em", normalizeText(body.expected_atualizado_em, 80))
     .select(LIST_FIELDS)
     .single();
   if (error || !after) {
+    if (!error && !after) throw new ApiError(409, "stale_user", "Este usuário foi atualizado por outra pessoa. Recarregue os dados antes de salvar novamente.");
     if (/duplicate|unique/i.test(error?.message ?? "")) throw new ApiError(409, "duplicate_user", "Um dos identificadores já está em uso.");
     throw new ApiError(503, "user_update_failed", "Não foi possível atualizar o usuário.");
   }
@@ -402,21 +404,23 @@ async function updateUser(context: AdminContext, body: Record<string, unknown>) 
 
 async function updateUserIdempotent(context: AdminContext, req: Request, body: Record<string, unknown>) {
   const id = normalizeText(body.id, 80);
+  const expectedAt = normalizeText(body.expected_atualizado_em, 80);
   const key = idempotencyKey(req);
   const patch: Record<string, string | null> = {};
   for (const key of Object.keys(body)) {
-    if (key !== "id" && key !== "action" && !EDITABLE_FIELDS.has(key)) throw new ApiError(400, "field_not_allowed", `O campo ${key} não pode ser alterado nesta operação.`);
+    if (key !== "id" && key !== "action" && key !== "expected_atualizado_em" && !EDITABLE_FIELDS.has(key)) throw new ApiError(400, "field_not_allowed", `O campo ${key} não pode ser alterado nesta operação.`);
   }
   for (const field of EDITABLE_FIELDS) {
     if (field in body) patch[field] = normalizeText(body[field], field === "nome_completo" ? 160 : field === "matricula" ? 40 : 30) || null;
   }
   if (!id || Object.keys(patch).length === 0) throw new ApiError(400, "empty_update", "Nenhum campo permitido foi informado.");
-  const requestHash = await updateRequestHash(id, patch);
+  if (!expectedAt) throw new ApiError(409, "stale_user", "O detalhe do usuário está desatualizado. Recarregue os dados antes de salvar novamente.");
+  const requestHash = await updateRequestHash(id, { ...patch, expected_atualizado_em: expectedAt });
   const claim = await claimOperation(context, "update_user", id, key, requestHash);
   if (claim.replay) return claim.replay;
 
   try {
-    const result = await updateUser(context, { action: "update_user", id, ...patch });
+    const result = await updateUser(context, { action: "update_user", id, expected_atualizado_em: expectedAt, ...patch });
     await finishOperation(context, claim.id, "succeeded", result);
     return result;
   } catch (error) {

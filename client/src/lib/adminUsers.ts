@@ -20,6 +20,7 @@ export type AdminUserDetail = AdminUserListItem & {
 
 export type AdminUserUpdateInput = {
   id: string;
+  expected_atualizado_em?: string | null;
   nome_completo?: string;
   apelido?: string;
   matricula?: string;
@@ -184,7 +185,7 @@ export function getAdminUser(id: string, signal?: AbortSignal) {
 }
 
 export function updateAdminUser(input: AdminUserUpdateInput, signal?: AbortSignal) {
-  const { id, ...fields } = input;
+  const { id, expected_atualizado_em, ...fields } = input;
   const idempotencyKey = crypto.randomUUID();
-  return callAdminUsers<AdminUserUpdateResult>("update_user", { id, ...fields }, signal, idempotencyKey);
+  return callAdminUsers<AdminUserUpdateResult>("update_user", { id, expected_atualizado_em, ...fields }, signal, idempotencyKey);
 }

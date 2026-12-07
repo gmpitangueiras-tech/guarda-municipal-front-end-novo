@@ -79,6 +79,7 @@ function DetailPanel({ detail, onClose, onSaved }: { detail: AdminUserDetail; on
     try {
       const result = await updateAdminUser({
         id: detail.id,
+        expected_atualizado_em: detail.atualizado_em,
         nome_completo: form.nome_completo,
         apelido: form.apelido,
         matricula: form.matricula,
