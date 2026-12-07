@@ -81,7 +81,7 @@ function erroVisivel(erro: unknown) {
   return erro instanceof Error ? erro.message : "Não foi possível carregar os relatórios. Tente novamente.";
 }
 
-function MetricCard({ label, value, detail, tone = "forest", icon }: {
+function MetricCard({ label, value, detail, tone = "blue", icon }: {
   label: string;
   value: string;
   detail: string;

@@ -1350,6 +1350,12 @@ input:focus-visible {
   --mint: #e1ebf5;
   --accent: #c9a565;
   --line: #d8e3ee;
+  --gm-brand-blue: #245f92;
+  --gm-brand-blue-hover: #1d5484;
+  --gm-brand-blue-ink: #1b3550;
+  --gm-brand-blue-soft: #eaf2f9;
+  --gm-brand-blue-border: #d8e3ee;
+  --gm-brand-blue-focus: rgba(40, 95, 145, .18);
   color: var(--ink);
   background:
     radial-gradient(ellipse at 72% 0%, rgba(203, 221, 240, .66), transparent 33rem),
@@ -4878,33 +4884,33 @@ input:focus-visible {
 .mural-phase-feature-list svg { color: #548266; }
 
 /* Fase 3 do Mural: anexos privados, prontos para integração pelo composer da Fase 4. */
-.mural-image-attachments { display: grid; gap: 13px; min-width: 0; padding: 18px; border: 1px solid #e0e9df; border-radius: 16px 16px 16px 5px; background: #fbfdf9; }
+.mural-image-attachments { display: grid; gap: 13px; min-width: 0; padding: 18px; border: 1px solid #e0e8f0; border-radius: 16px 16px 16px 5px; background: #f8fbfd; }
 .mural-image-attachments-heading { display: flex; align-items: center; gap: 12px; }
-.mural-image-attachments-icon { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; color: #387653; border-radius: 12px 12px 12px 4px; background: #eaf3e9; }
-.mural-image-attachments-heading h3 { margin: 0; color: #294333; font-size: 13px; font-weight: 800; }
-.mural-image-attachments-heading h3 span { margin-left: 5px; color: #809084; font-size: 9px; font-weight: 650; }
-.mural-image-attachments-heading p { margin: 5px 0 0; color: #7b897e; font-size: 10px; line-height: 1.5; }
-.mural-image-picker { position: relative; display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; min-height: 42px; padding: 0 12px; color: #285d40; border: 1px dashed #a9c4ab; border-radius: 11px; background: #f2f8f0; font-size: 11px; font-weight: 750; cursor: pointer; }
+.mural-image-attachments-icon { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; color: #285f91; border-radius: 12px 12px 12px 4px; background: #eaf2f9; }
+.mural-image-attachments-heading h3 { margin: 0; color: #1b3550; font-size: 13px; font-weight: 800; }
+.mural-image-attachments-heading h3 span { margin-left: 5px; color: #7b8fa1; font-size: 9px; font-weight: 650; }
+.mural-image-attachments-heading p { margin: 5px 0 0; color: #788a9b; font-size: 10px; line-height: 1.5; }
+.mural-image-picker { position: relative; display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; min-height: 42px; padding: 0 12px; color: #245f92; border: 1px dashed #b7d1e2; border-radius: 11px; background: #f3f8fc; font-size: 11px; font-weight: 750; cursor: pointer; }
 .mural-image-picker input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
-.mural-image-picker:focus-within { outline: 3px solid rgba(44, 116, 74, .22); outline-offset: 2px; }
-.mural-image-picker small { margin-left: 5px; padding: 4px 7px; color: #567461; border-radius: 99px; background: #e4eee2; font-size: 9px; }
-.mural-image-picker.is-disabled { color: #8a968c; border-color: #d7dfd6; background: #f5f7f4; cursor: not-allowed; }
-.mural-image-privacy-note, .mural-image-pending-note { margin: 0; color: #77857a; font-size: 10px; line-height: 1.55; }
+.mural-image-picker:focus-within { outline: 3px solid rgba(72, 151, 166, .25); outline-offset: 2px; }
+.mural-image-picker small { margin-left: 5px; padding: 4px 7px; color: #466987; border-radius: 99px; background: #e5eef7; font-size: 9px; }
+.mural-image-picker.is-disabled { color: #8294a0; border-color: #d6e1eb; background: #f4f7fa; cursor: not-allowed; }
+.mural-image-privacy-note, .mural-image-pending-note { margin: 0; color: #788da0; font-size: 10px; line-height: 1.55; }
 .mural-image-errors { display: grid; gap: 5px; margin: 0; padding: 10px 12px 10px 29px; color: #8d3c35; border: 1px solid #efd1cc; border-radius: 10px; background: #fff7f5; font-size: 10px; line-height: 1.45; }
 .mural-image-draft-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
-.mural-image-draft { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 1px solid #e5ebe3; border-radius: 12px; background: #fff; }
-.mural-image-draft-art { display: block; width: 56px; height: 56px; flex: 0 0 auto; overflow: hidden; border-radius: 8px; background: #edf2ec; }
+.mural-image-draft { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 1px solid #e2eaf0; border-radius: 12px; background: #fff; }
+.mural-image-draft-art { display: block; width: 56px; height: 56px; flex: 0 0 auto; overflow: hidden; border-radius: 8px; background: #edf3f7; }
 .mural-image-draft-preview { display: block; width: 100%; height: 100%; object-fit: cover; }
 .mural-image-draft-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
-.mural-image-draft-copy strong { overflow: hidden; color: #374b3d; font-size: 10px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-.mural-image-draft-copy small { color: #7d897f; font-size: 9px; }
+.mural-image-draft-copy strong { overflow: hidden; color: #2b4458; font-size: 10px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.mural-image-draft-copy small { color: #8294a0; font-size: 9px; }
 .mural-image-draft-copy em { color: #9a453d; font-size: 9px; font-style: normal; line-height: 1.4; }
 .mural-image-remove { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; color: #8a5b54; border: 1px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; }
 .mural-image-remove:hover:not(:disabled) { color: #9d392f; border-color: #efd8d4; background: #fff6f4; }
-.mural-image-remove:focus-visible, .mural-image-upload-button:focus-visible, .mural-media-thumb-button:focus-visible, .mural-media-dialog button:focus-visible { outline: 3px solid rgba(44, 116, 74, .3); outline-offset: 2px; }
+.mural-image-remove:focus-visible, .mural-image-upload-button:focus-visible, .mural-media-thumb-button:focus-visible, .mural-media-dialog button:focus-visible { outline: 3px solid rgba(72, 151, 166, .3); outline-offset: 2px; }
 .mural-image-remove:disabled { cursor: not-allowed; opacity: .5; }
-.mural-image-upload-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; min-height: 40px; padding: 0 13px; color: #fff; border: 0; border-radius: 10px 10px 10px 4px; background: #245b3d; font-size: 10px; font-weight: 800; cursor: pointer; }
-.mural-image-upload-button:hover:not(:disabled) { background: #194b31; }
+.mural-image-upload-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; min-height: 40px; padding: 0 13px; color: #fff; border: 0; border-radius: 10px 10px 10px 4px; background: var(--gm-brand-blue); font-size: 10px; font-weight: 800; cursor: pointer; }
+.mural-image-upload-button:hover:not(:disabled) { background: var(--gm-brand-blue-hover); }
 .mural-image-upload-button:disabled { cursor: wait; opacity: .65; }
 .mural-image-orphans { padding: 12px; color: #76433b; border: 1px solid #ebd2cd; border-radius: 10px; background: #fff8f6; font-size: 10px; line-height: 1.55; }
 .mural-image-orphans strong { display: block; }
@@ -4913,50 +4919,50 @@ input:focus-visible {
 .mural-image-orphans > span { color: #8a6a63; }
 .mural-media-gallery { display: grid; gap: 9px; min-width: 0; }
 .mural-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
-.mural-media-thumb-button { display: block; min-width: 0; padding: 0; overflow: hidden; border: 1px solid #dfe8dd; border-radius: 11px; background: #eef3eb; cursor: zoom-in; }
+.mural-media-thumb-button { display: block; min-width: 0; padding: 0; overflow: hidden; border: 1px solid #dfe7ef; border-radius: 11px; background: #edf3f7; cursor: zoom-in; }
 .mural-private-image.is-thumb { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
-.mural-private-image-fallback.is-thumb { display: flex; min-height: 88px; aspect-ratio: 1; align-items: center; flex-direction: column; justify-content: center; gap: 7px; padding: 8px; color: #718176; text-align: center; font-size: 9px; line-height: 1.35; }
+.mural-private-image-fallback.is-thumb { display: flex; min-height: 88px; aspect-ratio: 1; align-items: center; flex-direction: column; justify-content: center; gap: 7px; padding: 8px; color: #718699; text-align: center; font-size: 9px; line-height: 1.35; }
 .mural-media-warning { margin: 0; padding: 9px 11px; color: #826149; border: 1px solid #ead9c3; border-radius: 9px; background: #fffaf2; font-size: 10px; line-height: 1.5; }
-.mural-media-backdrop { position: fixed; z-index: 1500; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(12, 23, 16, .76); }
-.mural-media-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(960px, 100%); max-height: min(92dvh, 900px); overflow: hidden; border: 1px solid rgba(255,255,255,.16); border-radius: 16px; background: #101812; box-shadow: 0 24px 90px rgba(0,0,0,.35); }
-.mural-media-dialog-header, .mural-media-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; color: #f3f7f2; }
+.mural-media-backdrop { position: fixed; z-index: 1500; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(12, 41, 72, .76); }
+.mural-media-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(960px, 100%); max-height: min(92dvh, 900px); overflow: hidden; border: 1px solid rgba(255,255,255,.16); border-radius: 16px; background: #0c1c2d; box-shadow: 0 24px 90px rgba(0,0,0,.35); }
+.mural-media-dialog-header, .mural-media-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; color: #f7faff; }
 .mural-media-dialog-header p { min-width: 0; overflow: hidden; margin: 0; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.mural-media-dialog-header button { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; color: #f4f7f2; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; background: rgba(255,255,255,.08); cursor: pointer; }
-.mural-media-dialog-image { display: grid; min-height: 140px; overflow: auto; place-items: center; background: #080d09; }
+.mural-media-dialog-header button { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; color: #f7faff; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; background: rgba(255,255,255,.08); cursor: pointer; }
+.mural-media-dialog-image { display: grid; min-height: 140px; overflow: auto; place-items: center; background: #08111b; }
 .mural-private-image.is-detail { display: block; max-width: 100%; max-height: min(74dvh, 740px); object-fit: contain; }
-.mural-private-image-fallback.is-detail { display: flex; min-height: 220px; align-items: center; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; color: #c4cec5; text-align: center; font-size: 12px; }
+.mural-private-image-fallback.is-detail { display: flex; min-height: 220px; align-items: center; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; color: #c3d5e8; text-align: center; font-size: 12px; }
 .mural-media-dialog-footer { justify-content: center; }
-.mural-media-dialog-footer span { min-width: 52px; color: #c8d4ca; text-align: center; font-size: 10px; }
-.mural-media-dialog-footer button { min-height: 34px; padding: 0 11px; color: #f1f6f0; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; background: rgba(255,255,255,.08); font-size: 10px; cursor: pointer; }
+.mural-media-dialog-footer span { min-width: 52px; color: #c3d5e8; text-align: center; font-size: 10px; }
+.mural-media-dialog-footer button { min-height: 34px; padding: 0 11px; color: #f7faff; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; background: rgba(255,255,255,.08); font-size: 10px; cursor: pointer; }
 
 /* Fase 4 do Mural: feed, filtros, composer, comentários e interações. */
-.mural-page { width: min(1040px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 112px; color: #23382b; }
-.mural-hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: clamp(20px, 4vw, 30px); border: 1px solid #dce8db; border-radius: 21px 21px 21px 6px; background: radial-gradient(circle at 95% 10%, rgba(171,213,179,.28), transparent 25%), linear-gradient(120deg,#fff,#f1f7ef); box-shadow: 0 12px 34px rgba(20,45,33,.045); }
+.mural-page { width: min(1040px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 112px; color: var(--gm-brand-blue-ink); }
+.mural-hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: clamp(20px, 4vw, 30px); border: 1px solid var(--gm-brand-blue-border); border-radius: 21px 21px 21px 6px; background: radial-gradient(circle at 95% 10%, rgba(133,170,205,.2), transparent 25%), linear-gradient(120deg,#fff,#f2f7fb); box-shadow: 0 12px 34px rgba(12,41,72,.045); }
 .mural-hero-copy { min-width: 0; }
-.mural-hero-eyebrow, .mural-feed-eyebrow { margin: 0 0 8px; color: #60806a; font-size: 8px; font-weight: 850; letter-spacing: .14em; }
-.mural-hero h1 { display: flex; align-items: center; gap: 12px; margin: 0; color: #1c3026; font-size: clamp(26px,4vw,36px); font-weight: 680; letter-spacing: -.055em; line-height: 1.1; }
-.mural-hero h1 .mural-hero-mark { display: grid; width: 46px; height: 46px; flex: 0 0 auto; place-items: center; color: #276c4b; border: 1px solid #d8e8d8; border-radius: 14px 14px 14px 5px; background: #e9f3e8; }
-.mural-hero-copy > p:last-child { margin: 9px 0 0; color: #718077; font-size: 11px; line-height: 1.5; }
+.mural-hero-eyebrow, .mural-feed-eyebrow { margin: 0 0 8px; color: #55799d; font-size: 8px; font-weight: 850; letter-spacing: .14em; }
+.mural-hero h1 { display: flex; align-items: center; gap: 12px; margin: 0; color: #1b3550; font-size: clamp(26px,4vw,36px); font-weight: 680; letter-spacing: -.055em; line-height: 1.1; }
+.mural-hero h1 .mural-hero-mark { display: grid; width: 46px; height: 46px; flex: 0 0 auto; place-items: center; color: #285f91; border: 1px solid #d8e3ee; border-radius: 14px 14px 14px 5px; background: #eaf2f9; }
+.mural-hero-copy > p:last-child { margin: 9px 0 0; color: #718195; font-size: 11px; line-height: 1.5; }
 .mural-hero-actions { display: flex; align-items: flex-end; flex-direction: column; gap: 9px; flex: 0 0 auto; }
-.mural-secure-label { display: inline-flex; align-items: center; gap: 5px; color: #5b7964; font-size: 9px; font-weight: 800; }
+.mural-secure-label { display: inline-flex; align-items: center; gap: 5px; color: #55799d; font-size: 9px; font-weight: 800; }
 .mural-refresh-button, .mural-publish-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 0 12px; border-radius: 10px 10px 10px 4px; font-size: 10px; font-weight: 800; }
-.mural-refresh-button { color: #426651; border: 1px solid #d5e3d4; background: #fff; }
-.mural-publish-button { color: #fff; border: 1px solid #174b39; background: #174b39; }
+.mural-refresh-button { color: #466987; border: 1px solid #d6e2ee; background: #fff; }
+.mural-publish-button { color: #fff; border: 1px solid var(--gm-brand-blue); background: var(--gm-brand-blue); }
 .mural-refresh-button:disabled, .mural-publish-button:disabled { cursor: wait; opacity: .6; }
-.mural-filters-panel { display: grid; gap: 13px; margin-top: 14px; padding: 14px; border: 1px solid #e0e8df; border-radius: 16px; background: rgba(255,255,255,.9); }
+.mural-filters-panel { display: grid; gap: 13px; margin-top: 14px; padding: 14px; border: 1px solid #e0e8f0; border-radius: 16px; background: rgba(255,255,255,.9); }
 .mural-filters-form { display: grid; grid-template-columns: minmax(220px,1fr) auto; align-items: center; gap: 12px; }
-.mural-filter-search { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 43px; padding: 0 8px 0 12px; color: #85938a; border: 1px solid #dfe7df; border-radius: 11px; background: #fff; }
-.mural-filter-search:focus-within { border-color: #8fb497; box-shadow: 0 0 0 3px rgba(76,132,87,.11); }
-.mural-filter-search input { min-width: 0; height: 39px; flex: 1; padding: 0; color: #334b3b; border: 0; outline: 0; background: transparent; font-size: 11px; }
-.mural-filter-search button, .mural-filter-apply { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; color: #fff; border: 0; border-radius: 8px; background: #245b3d; font-size: 9px; font-weight: 800; }
+.mural-filter-search { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 43px; padding: 0 8px 0 12px; color: #8597a8; border: 1px solid #dfe7ef; border-radius: 11px; background: #fff; }
+.mural-filter-search:focus-within { border-color: #8aacca; box-shadow: 0 0 0 3px var(--gm-brand-blue-focus); }
+.mural-filter-search input { min-width: 0; height: 39px; flex: 1; padding: 0; color: #2a4458; border: 0; outline: 0; background: transparent; font-size: 11px; }
+.mural-filter-search button, .mural-filter-apply { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; color: #fff; border: 0; border-radius: 8px; background: var(--gm-brand-blue); font-size: 9px; font-weight: 800; }
 .mural-filter-dates { display: flex; align-items: flex-end; gap: 7px; }
-.mural-filter-dates label { display: grid; gap: 4px; color: #78877c; font-size: 8px; font-weight: 800; }
+.mural-filter-dates label { display: grid; gap: 4px; color: #788a9b; font-size: 8px; font-weight: 800; }
 .mural-filter-dates label span { display: flex; align-items: center; gap: 4px; }
-.mural-filter-dates input { width: 130px; min-height: 32px; padding: 0 7px; color: #435b49; border: 1px solid #dfe7df; border-radius: 8px; background: #fff; font-size: 9px; }
-.mural-filter-reset { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 7px; color: #718077; border: 0; background: transparent; font-size: 9px; font-weight: 750; }
+.mural-filter-dates input { width: 130px; min-height: 32px; padding: 0 7px; color: #415e7a; border: 1px solid #dfe7ef; border-radius: 8px; background: #fff; font-size: 9px; }
+.mural-filter-reset { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 7px; color: #718195; border: 0; background: transparent; font-size: 9px; font-weight: 750; }
 .mural-filter-categories { display: flex; flex-wrap: wrap; gap: 6px; }
-.mural-filter-category { min-height: 29px; padding: 0 10px; color: #708076; border: 1px solid #e0e7df; border-radius: 99px; background: #fbfcfa; font-size: 9px; font-weight: 750; }
-.mural-filter-category.is-active { color: #24583e; border-color: #c8dfcc; background: #eaf4eb; }
+.mural-filter-category { min-height: 29px; padding: 0 10px; color: #70849a; border: 1px solid #e0e8f0; border-radius: 99px; background: #fbfcfa; font-size: 9px; font-weight: 750; }
+.mural-filter-category.is-active { color: #1d5484; border-color: #c7d9e8; background: #eaf2f9; }
 .mural-filter-category:disabled, .mural-filter-apply:disabled, .mural-filter-search button:disabled, .mural-filter-reset:disabled { cursor: wait; opacity: .55; }
 .mural-feedback, .mural-inline-warning, .mural-inline-error, .mural-inline-success { display: flex; align-items: flex-start; gap: 8px; margin: 11px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 10px; line-height: 1.5; }
 .mural-feedback.is-success, .mural-inline-success { color: #286649; border: 1px solid #b9ddc8; background: #effaf2; }
@@ -4964,100 +4970,100 @@ input:focus-visible {
 .mural-inline-warning { color: #7d5d1e; border: 1px solid #ead8a8; background: #fff9e9; }
 .mural-feed-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 11px 13px; color: #89453d; border: 1px solid #ebd0ca; border-radius: 10px; background: #fff7f5; font-size: 10px; line-height: 1.5; }
 .mural-feed-error button { flex: 0 0 auto; color: #7e3932; border: 0; background: transparent; font-size: 10px; font-weight: 850; text-decoration: underline; text-underline-offset: 2px; }
-.mural-composer { display: grid; gap: 14px; margin-top: 14px; padding: clamp(15px,3vw,21px); border: 1px solid #dce8db; border-radius: 18px 18px 18px 6px; background: #fff; box-shadow: 0 12px 34px rgba(20,45,33,.055); }
+.mural-composer { display: grid; gap: 14px; margin-top: 14px; padding: clamp(15px,3vw,21px); border: 1px solid #d8e3ee; border-radius: 18px 18px 18px 6px; background: #fff; box-shadow: 0 12px 34px rgba(12,41,72,.055); }
 .mural-composer-header { display: flex; align-items: center; gap: 10px; }
-.mural-composer-icon { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; color: #286d4c; border-radius: 12px 12px 12px 4px; background: #eaf4e9; }
+.mural-composer-icon { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; color: #285f91; border-radius: 12px 12px 12px 4px; background: #eaf2f9; }
 .mural-composer-header div { min-width: 0; flex: 1; }
-.mural-composer-header p { margin: 0 0 3px; color: #6b8a72; font-size: 8px; font-weight: 850; letter-spacing: .12em; }
-.mural-composer-header h2 { margin: 0; color: #23382b; font-size: 18px; letter-spacing: -.04em; }
-.mural-composer-close { display: grid; width: 34px; height: 34px; place-items: center; color: #68786d; border: 1px solid #e0e8df; border-radius: 9px; background: #fff; }
+.mural-composer-header p { margin: 0 0 3px; color: #55799d; font-size: 8px; font-weight: 850; letter-spacing: .12em; }
+.mural-composer-header h2 { margin: 0; color: #1b3550; font-size: 18px; letter-spacing: -.04em; }
+.mural-composer-close { display: grid; width: 34px; height: 34px; place-items: center; color: #687d91; border: 1px solid #e0e8f0; border-radius: 9px; background: #fff; }
 .mural-composer-close:disabled { cursor: not-allowed; opacity: .45; }
 .mural-composer-published { display: grid; gap: 4px; padding: 10px 12px; color: #296147; border: 1px solid #c5dfcd; border-radius: 10px; background: #f1f9f3; font-size: 10px; line-height: 1.45; }
 .mural-composer-published span { color: #66816e; }
 .mural-composer-form { display: grid; gap: 12px; }
-.mural-composer-field { display: grid; gap: 6px; color: #536b59; font-size: 10px; font-weight: 800; }
+.mural-composer-field { display: grid; gap: 6px; color: #526b80; font-size: 10px; font-weight: 800; }
 .mural-composer-field > span { display: inline; color: #a9493e; }
-.mural-composer-field input, .mural-composer-field select, .mural-composer-field textarea { width: 100%; min-width: 0; min-height: 38px; padding: 9px 10px; color: #294333; border: 1px solid #d8e3d7; border-radius: 9px; background: #fcfdfb; font: inherit; font-size: 11px; font-weight: 500; }
+.mural-composer-field input, .mural-composer-field select, .mural-composer-field textarea { width: 100%; min-width: 0; min-height: 38px; padding: 9px 10px; color: #1b3550; border: 1px solid #d4e1e8; border-radius: 9px; background: #fcfdfb; font: inherit; font-size: 11px; font-weight: 500; }
 .mural-composer-field textarea { min-height: 115px; resize: vertical; line-height: 1.55; }
-.mural-composer-field input:focus, .mural-composer-field select:focus, .mural-composer-field textarea:focus, .mural-comment-form textarea:focus { border-color: #7daa85; outline: 0; box-shadow: 0 0 0 3px rgba(76,132,87,.12); }
-.mural-composer-field input:disabled, .mural-composer-field select:disabled, .mural-composer-field textarea:disabled { color: #76847a; background: #f4f6f3; }
-.mural-composer-field small { justify-self: end; color: #89958b; font-size: 8px; font-weight: 600; }
+.mural-composer-field input:focus, .mural-composer-field select:focus, .mural-composer-field textarea:focus, .mural-comment-form textarea:focus { border-color: #82a9c8; outline: 0; box-shadow: 0 0 0 3px var(--gm-brand-blue-focus); }
+.mural-composer-field input:disabled, .mural-composer-field select:disabled, .mural-composer-field textarea:disabled { color: #72869a; background: #f5f8fb; }
+.mural-composer-field small { justify-self: end; color: #8494a2; font-size: 8px; font-weight: 600; }
 .mural-composer-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
-.mural-composer-priority { display: inline-flex; align-items: center; gap: 8px; width: fit-content; color: #536b59; font-size: 10px; font-weight: 750; }
-.mural-composer-priority input { width: 16px; height: 16px; accent-color: #2b754e; }
+.mural-composer-priority { display: inline-flex; align-items: center; gap: 8px; width: fit-content; color: #526b80; font-size: 10px; font-weight: 750; }
+.mural-composer-priority input { width: 16px; height: 16px; accent-color: #285f91; }
 .mural-composer-footer { display: flex; justify-content: flex-end; gap: 8px; }
 .mural-composer-cancel, .mural-composer-submit { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 0 13px; border-radius: 9px; font-size: 10px; font-weight: 850; }
-.mural-composer-cancel { color: #65746a; border: 1px solid #dfe7df; background: #fff; }
-.mural-composer-submit { color: #fff; border: 1px solid #174b39; background: #174b39; }
+.mural-composer-cancel { color: #63798f; border: 1px solid #dfe7ef; background: #fff; }
+.mural-composer-submit { color: #fff; border: 1px solid var(--gm-brand-blue); background: var(--gm-brand-blue); }
 .mural-composer-footer button:disabled { cursor: wait; opacity: .6; }
 .mural-composer-retain-note { margin: 0; color: #795b1e; font-size: 9px; line-height: 1.5; }
-.mural-edit-attachments { display: grid; gap: 9px; padding: 12px; border: 1px solid #e3ebe1; border-radius: 11px; background: #fafcf9; }
+.mural-edit-attachments { display: grid; gap: 9px; padding: 12px; border: 1px solid #e1e9f1; border-radius: 11px; background: #fbfcfe; }
 .mural-feed { margin-top: 19px; }
 .mural-feed-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .mural-feed-eyebrow { margin-bottom: 3px; }
-.mural-feed-heading h2 { margin: 0; color: #25392d; font-size: 20px; letter-spacing: -.045em; }
-.mural-feed-total { padding: 5px 9px; color: #667a6b; border: 1px solid #dce6db; border-radius: 99px; background: #fff; font-size: 9px; font-weight: 750; }
+.mural-feed-heading h2 { margin: 0; color: #1b3550; font-size: 20px; letter-spacing: -.045em; }
+.mural-feed-total { padding: 5px 9px; color: #687d91; border: 1px solid #d6e2ee; border-radius: 99px; background: #fff; font-size: 9px; font-weight: 750; }
 .mural-card-list { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
-.mural-card { display: grid; gap: 12px; padding: clamp(14px,3vw,19px); border: 1px solid #e0e8df; border-radius: 17px 17px 17px 6px; background: #fff; box-shadow: 0 8px 25px rgba(20,45,33,.035); }
+.mural-card { display: grid; gap: 12px; padding: clamp(14px,3vw,19px); border: 1px solid #e0e8f0; border-radius: 17px 17px 17px 6px; background: #fff; box-shadow: 0 8px 25px rgba(12,41,72,.035); }
 .mural-card.is-priority { border-left: 3px solid #d2a44a; }
 .mural-card-header { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.mural-card-author-mark { display: grid; width: 37px; height: 37px; flex: 0 0 auto; place-items: center; color: #246345; border-radius: 12px 12px 12px 4px; background: #e7f1e6; font-size: 14px; font-weight: 850; }
+.mural-card-author-mark { display: grid; width: 37px; height: 37px; flex: 0 0 auto; place-items: center; color: #285f91; border-radius: 12px 12px 12px 4px; background: #eaf2f9; font-size: 14px; font-weight: 850; }
 .mural-card-author { display: grid; gap: 3px; min-width: 0; flex: 1; }
-.mural-card-author strong { overflow: hidden; color: #34493a; font-size: 10px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
-.mural-card-author span { color: #879389; font-size: 8px; }
+.mural-card-author strong { overflow: hidden; color: #2a4458; font-size: 10px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
+.mural-card-author span { color: #8294a0; font-size: 8px; }
 .mural-card-labels { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
-.mural-card-category, .mural-card-priority, .mural-card-tag { display: inline-flex; align-items: center; width: fit-content; padding: 4px 8px; color: #56715c; border-radius: 99px; background: #eef4ed; font-size: 8px; font-weight: 800; }
+.mural-card-category, .mural-card-priority, .mural-card-tag { display: inline-flex; align-items: center; width: fit-content; padding: 4px 8px; color: #526b80; border-radius: 99px; background: #edf3f8; font-size: 8px; font-weight: 800; }
 .mural-card-category.is-alerta { color: #9a4d39; background: #fff0e9; }
 .mural-card-category.is-procurado, .mural-card-category.is-desaparecido { color: #755a26; background: #faf2dd; }
 .mural-card-priority { color: #8a5d0b; background: #fff3d6; }
-.mural-card-content h2 { margin: 0 0 7px; color: #263b2d; font-size: 16px; font-weight: 760; letter-spacing: -.025em; line-height: 1.3; }
-.mural-card-content p { margin: 0; color: #596a5e; font-size: 11px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
-.mural-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; color: #7b8a7e; font-size: 9px; }
+.mural-card-content h2 { margin: 0 0 7px; color: #1b3550; font-size: 16px; font-weight: 760; letter-spacing: -.025em; line-height: 1.3; }
+.mural-card-content p { margin: 0; color: #5d7286; font-size: 11px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mural-card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; color: #788a9b; font-size: 9px; }
 .mural-card-meta span { display: inline-flex; align-items: center; gap: 4px; }
-.mural-card-meta svg { color: #6e9177; }
-.mural-card-tag { color: #577263; background: #f0f4f1; }
-.mural-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 9px; border-top: 1px solid #edf1ec; }
+.mural-card-meta svg { color: #52799b; }
+.mural-card-tag { color: #577263; background: #edf3f8; }
+.mural-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 9px; border-top: 1px solid #edf2f6; }
 .mural-reactions, .mural-card-secondary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-.mural-reaction { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 7px; color: #75847a; border: 1px solid transparent; border-radius: 8px; background: transparent; font-size: 9px; }
-.mural-reaction:hover:not(:disabled), .mural-reaction.is-selected { color: #286544; border-color: #d4e6d6; background: #f0f7ef; }
+.mural-reaction { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 7px; color: #73869a; border: 1px solid transparent; border-radius: 8px; background: transparent; font-size: 9px; }
+.mural-reaction:hover:not(:disabled), .mural-reaction.is-selected { color: #285f91; border-color: #cbdcec; background: #f0f6fb; }
 .mural-reaction.is-selected { font-weight: 850; }
 .mural-reaction:disabled { cursor: wait; opacity: .55; }
 .mural-comments-toggle, .mural-edit-button, .mural-delete-button { display: inline-flex; align-items: center; gap: 5px; min-height: 31px; padding: 0 8px; color: #63786a; border: 0; border-radius: 8px; background: transparent; font-size: 9px; font-weight: 800; }
-.mural-comments-toggle.is-active { color: #246345; background: #eef5ed; }
-.mural-edit-button { color: #426a4e; }
-.mural-edit-button:hover { color: #215b39; background: #f0f7ef; }
+.mural-comments-toggle.is-active { color: #285f91; background: #eaf2f9; }
+.mural-edit-button { color: #466987; }
+.mural-edit-button:hover { color: #1d5484; background: #f0f6fb; }
 .mural-delete-button { color: #98645b; }
 .mural-delete-button:hover:not(:disabled) { color: #9d392f; background: #fff2ef; }
 .mural-delete-button:disabled { cursor: wait; opacity: .55; }
-.mural-comments { display: grid; gap: 10px; padding: 13px; border: 1px solid #e6ece4; border-radius: 12px; background: #fbfcfa; }
-.mural-comments-heading { display: flex; align-items: center; justify-content: space-between; color: #3d5c47; font-size: 10px; font-weight: 850; }
+.mural-comments { display: grid; gap: 10px; padding: 13px; border: 1px solid #e4ebf2; border-radius: 12px; background: #fbfcfa; }
+.mural-comments-heading { display: flex; align-items: center; justify-content: space-between; color: #3f607a; font-size: 10px; font-weight: 850; }
 .mural-comments-heading span { display: flex; align-items: center; gap: 6px; }
-.mural-comments-heading small { color: #6b806f; }
+.mural-comments-heading small { color: #6d8295; }
 .mural-comments-state { display: flex; align-items: center; gap: 7px; margin: 0; color: #7b897f; font-size: 9px; line-height: 1.5; }
 .mural-comment-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
-.mural-comment-item { padding: 9px 10px; border: 1px solid #e8ede6; border-radius: 9px; background: #fff; }
-.mural-comment-meta { display: flex; justify-content: space-between; gap: 8px; color: #829087; font-size: 8px; }
-.mural-comment-meta strong { color: #506a56; font-size: 9px; }
-.mural-comment-item p { margin: 5px 0 0; color: #52645a; font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.mural-comments-more { justify-self: center; padding: 7px 10px; color: #39714c; border: 1px solid #dce8dc; border-radius: 8px; background: #fff; font-size: 9px; font-weight: 800; }
-.mural-comment-form { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid #e7ece5; }
-.mural-comment-form label { color: #526b59; font-size: 9px; font-weight: 850; }
-.mural-comment-form textarea { width: 100%; min-height: 70px; padding: 9px; color: #334b3b; border: 1px solid #dce6da; border-radius: 9px; background: #fff; font: inherit; font-size: 10px; line-height: 1.5; resize: vertical; }
+.mural-comment-item { padding: 9px 10px; border: 1px solid #e4ebf2; border-radius: 9px; background: #fff; }
+.mural-comment-meta { display: flex; justify-content: space-between; gap: 8px; color: #8191a0; font-size: 8px; }
+.mural-comment-meta strong { color: #506d87; font-size: 9px; }
+.mural-comment-item p { margin: 5px 0 0; color: #526b80; font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mural-comments-more { justify-self: center; padding: 7px 10px; color: #285f91; border: 1px solid #d8e3ee; border-radius: 8px; background: #fff; font-size: 9px; font-weight: 800; }
+.mural-comment-form { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid #e3eaf1; }
+.mural-comment-form label { color: #526b80; font-size: 9px; font-weight: 850; }
+.mural-comment-form textarea { width: 100%; min-height: 70px; padding: 9px; color: #2a4458; border: 1px solid #d6e2ee; border-radius: 9px; background: #fff; font: inherit; font-size: 10px; line-height: 1.5; resize: vertical; }
 .mural-comment-form > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mural-comment-form small { color: #859187; font-size: 8px; }
-.mural-comment-form button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 33px; padding: 0 10px; color: #fff; border: 0; border-radius: 8px; background: #245b3d; font-size: 9px; font-weight: 800; }
+.mural-comment-form small { color: #8294a0; font-size: 8px; }
+.mural-comment-form button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 33px; padding: 0 10px; color: #fff; border: 0; border-radius: 8px; background: var(--gm-brand-blue); font-size: 9px; font-weight: 800; }
 .mural-comment-form button:disabled, .mural-comments-more:disabled { cursor: wait; opacity: .55; }
-.mural-feed-state { display: grid; justify-items: center; align-content: center; gap: 9px; min-height: 205px; padding: 22px; color: #7a897d; border: 1px dashed #d6e2d5; border-radius: 16px; background: rgba(255,255,255,.75); text-align: center; }
-.mural-feed-state strong { color: #4c6552; font-size: 12px; }
+.mural-feed-state { display: grid; justify-items: center; align-content: center; gap: 9px; min-height: 205px; padding: 22px; color: #788a9b; border: 1px dashed #d6e2ee; border-radius: 16px; background: rgba(255,255,255,.75); text-align: center; }
+.mural-feed-state strong { color: #425f7b; font-size: 12px; }
 .mural-feed-state span { max-width: 370px; font-size: 10px; line-height: 1.5; }
 .mural-feed-state.is-error { color: #91423a; border-color: #e9cbc5; background: #fff9f7; }
-.mural-feed-state.is-empty .mural-empty-icon { display: grid; width: 43px; height: 43px; place-items: center; color: #477352; border-radius: 14px 14px 14px 5px; background: #eaf3e8; }
-.mural-load-more { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; margin: 13px auto 0; padding: 0 15px; color: #326a48; border: 1px solid #d2e1d2; border-radius: 10px; background: #fff; font-size: 10px; font-weight: 850; }
+.mural-feed-state.is-empty .mural-empty-icon { display: grid; width: 43px; height: 43px; place-items: center; color: #285f91; border-radius: 14px 14px 14px 5px; background: #eaf2f9; }
+.mural-load-more { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; margin: 13px auto 0; padding: 0 15px; color: #285f91; border: 1px solid #d3e1ee; border-radius: 10px; background: #fff; font-size: 10px; font-weight: 850; }
 .mural-load-more:disabled { cursor: wait; opacity: .6; }
-.mural-privacy-note { display: flex; align-items: flex-start; gap: 6px; margin: 13px 2px 0; color: #7d8d80; font-size: 9px; line-height: 1.5; }
-.mural-privacy-note svg { flex: 0 0 auto; color: #5c8b67; }
+.mural-privacy-note { display: flex; align-items: flex-start; gap: 6px; margin: 13px 2px 0; color: #7b8fa1; font-size: 9px; line-height: 1.5; }
+.mural-privacy-note svg { flex: 0 0 auto; color: #466f94; }
 .dashboard-menu-unread-count { display: inline-grid; min-width: 20px; height: 20px; flex: 0 0 auto; place-items: center; padding: 0 6px; color: #fff; border-radius: 99px; background: #b85a43; font-size: 8px; font-weight: 850; }
-.mural-publish-button:focus-visible, .mural-refresh-button:focus-visible, .mural-filter-category:focus-visible, .mural-filter-apply:focus-visible, .mural-filter-reset:focus-visible, .mural-reaction:focus-visible, .mural-comments-toggle:focus-visible, .mural-edit-button:focus-visible, .mural-delete-button:focus-visible, .mural-load-more:focus-visible, .mural-composer button:focus-visible, .mural-comment-form button:focus-visible { outline: 3px solid rgba(44,116,74,.3); outline-offset: 2px; }
+.mural-publish-button:focus-visible, .mural-refresh-button:focus-visible, .mural-filter-category:focus-visible, .mural-filter-apply:focus-visible, .mural-filter-reset:focus-visible, .mural-reaction:focus-visible, .mural-comments-toggle:focus-visible, .mural-edit-button:focus-visible, .mural-delete-button:focus-visible, .mural-load-more:focus-visible, .mural-composer button:focus-visible, .mural-comment-form button:focus-visible { outline: 3px solid var(--gm-brand-blue-focus); outline-offset: 2px; }
 @media (max-width: 760px) {
   .mural-page { width: min(100% - 26px, 650px); padding-top: 16px; }
   .mural-hero { align-items: flex-start; flex-direction: column; gap: 14px; }
@@ -5305,3 +5311,30 @@ input:focus-visible {
 .admin-edit-trigger { width: 100%; margin-top: 15px; }
 .admin-success-note { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: #327457; font-size: 10px; font-weight: 800; }
 @media (max-width: 640px) { .admin-edit-actions { justify-content: stretch; } .admin-edit-actions > * { flex: 1; } }
+
+/* Abordagens — identidade azul institucional; verdes reservados a estados positivos explícitos. */
+.approaches-hero { background: linear-gradient(135deg, #123764, var(--gm-brand-blue)); }
+.approaches-search button { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
+.approaches-filter-trigger.is-active { background: var(--gm-brand-blue-soft); border-color: #a9c8e1; color: var(--gm-brand-blue); }
+.approach-clear { color: var(--gm-brand-blue); }
+.approach-tabs button.is-active { color: var(--gm-brand-blue); border-bottom-color: var(--gm-brand-blue); }
+.approach-art { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
+.approach-card-meta svg { color: #6689a7; }
+.approaches-state-icon { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
+.approach-more { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
+.approaches-new-link { background: var(--gm-brand-blue); color: #fff; }
+.approach-back-link { color: var(--gm-brand-blue); }
+.approach-kind-switch button.is-active { color: var(--gm-brand-blue); }
+.approach-form-section-title > span { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
+.approach-form input:focus,
+.approach-form select:focus,
+.approach-form textarea:focus { border-color: var(--gm-brand-blue); box-shadow: 0 0 0 3px var(--gm-brand-blue-focus); }
+.approach-submit { background: var(--gm-brand-blue); }
+.approach-privacy svg { color: var(--gm-brand-blue); }
+.approach-media-item header span { color: var(--gm-brand-blue); }
+.approach-media-open { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
+.approach-action-button.is-primary { background: var(--gm-brand-blue); }
+.approach-action-button.is-secondary { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
+.approach-action-message { color: var(--gm-brand-blue) !important; }
+.approach-rectification { border-color: #c8d9e8; background: #f8fbfd; }
+.approach-origin.is-abordagem { background: var(--gm-brand-blue-soft); color: var(--gm-brand-blue); }
