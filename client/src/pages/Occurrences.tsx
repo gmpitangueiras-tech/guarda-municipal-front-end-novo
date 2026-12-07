@@ -21,6 +21,7 @@ import {
 import PrivateRecordThumbnail from "@/components/PrivateRecordThumbnail";
 import OccurrenceDetailDialog from "@/components/dashboard/OccurrenceDetailDialog";
 import type { PerfilFuncional } from "@/lib/auth";
+import { buildOccurrenceRetificationHref, isActiveRetificationRequester } from "@/lib/occurrenceRetificationsJourney";
 import { isManagementRole, privateImageReference, type OccurrencePreview } from "@/lib/dashboard";
 import {
   buscarOcorrenciaPorNumero,
@@ -640,11 +641,13 @@ function Linha({ titulo, valor, tom }: { titulo: string; valor: string; tom?: st
 function DetalheOcorrencia({
   item,
   oficiais,
+  podeSolicitarRetificacao,
   onClose,
   onConcluido,
 }: {
   item: OcorrenciaItem;
   oficiais: Array<{ id: string; label: string }>;
+  podeSolicitarRetificacao: boolean;
   onClose: () => void;
   onConcluido: (mensagem: string) => void;
 }) {
@@ -855,6 +858,15 @@ function DetalheOcorrencia({
           <FormularioConcluirBo item={item} oficiais={oficiais} onConcluido={onConcluido} />
         ) : null}
 
+        {podeSolicitarRetificacao ? (
+          <section className="occurrence-retification-entry" aria-label="Retificação do boletim">
+            <div><strong>Encontrou uma informação incorreta?</strong><p>Envie uma solicitação para revisão da supervisão. O BO original não será alterado até a decisão.</p></div>
+            <a href={buildOccurrenceRetificationHref(item.id, item.identidade)} className="occurrence-retification-button">
+              <ClipboardList size={16} aria-hidden="true" /> Solicitar retificação <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          </section>
+        ) : null}
+
         <p className="occurrence-detail-privacy">
           <ShieldCheck size={16} aria-hidden="true" />
           <span>
@@ -868,6 +880,7 @@ function DetalheOcorrencia({
 
 export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
   const manager = isManagementRole(profile.perfil);
+  const podeSolicitarRetificacao = isActiveRetificationRequester(profile);
   const inicial = useRef(lerFiltroDaUrl());
   const [filtro, setFiltro] = useState<FiltroOcorrencias>(() =>
     manager || inicial.current.filtro.aba === "atendimento" || inicial.current.filtro.aba === "todas"
@@ -1324,6 +1337,7 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
         <DetalheOcorrencia
           item={aberto}
           oficiais={oficiais}
+          podeSolicitarRetificacao={podeSolicitarRetificacao}
           onClose={fechar}
           onConcluido={(mensagem) => {
             setMensagemSucesso(mensagem);

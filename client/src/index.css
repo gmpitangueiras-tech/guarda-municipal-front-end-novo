@@ -2685,6 +2685,12 @@ input:focus-visible {
 .occurrence-detail-fields dd { margin: 0; overflow-wrap: anywhere; color: #304638; font-size: 12px; font-weight: 750; line-height: 1.4; }
 .occurrence-detail-privacy { display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 10px; color: #6c7b70; border: 1px solid #dce9de; border-radius: 10px; background: #f6faf6; font-size: 11px; line-height: 1.5; }
 .occurrence-detail-privacy svg { flex: 0 0 auto; color: #4c8a61; }
+.occurrence-retification-entry { display: grid; gap: 10px; margin: 16px 0; padding: 14px; border: 1px solid #d8e3ee; border-radius: 13px 13px 13px 5px; background: #f7fbff; }
+.occurrence-retification-entry > div { display: grid; gap: 4px; }
+.occurrence-retification-entry strong { color: #294158; font-size: 12px; }
+.occurrence-retification-entry p { margin: 0; color: #6b7d90; font-size: 11px; line-height: 1.5; }
+.occurrence-retification-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; justify-self: start; min-height: 40px; padding: 9px 12px; color: #fff; border: 1px solid #173f68; border-radius: 10px 10px 10px 4px; background: #173f68; font-size: 11px; font-weight: 850; text-decoration: none; }
+.occurrence-retification-button:hover { background: #0c2948; }
 @media (max-width: 800px) {
   .occurrences-content { width: min(100% - 28px, 690px); padding-top: 17px; }
   .occurrences-hero { align-items: flex-start; flex-direction: column; gap: 16px; min-height: auto; padding: 23px 20px; }

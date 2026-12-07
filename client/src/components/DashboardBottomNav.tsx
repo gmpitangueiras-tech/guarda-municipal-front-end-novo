@@ -26,11 +26,13 @@ import {
   X,
 } from "lucide-react";
 import { updateMyProfile, type PerfilFuncional } from "@/lib/auth";
+import { isManagementRole } from "@/lib/dashboard";
+import { isActiveRetificationRequester } from "@/lib/occurrenceRetificationsJourney";
 import ProfileAvatar from "@/components/ProfileAvatar";
 
 type Sheet = "create" | "more" | "profile" | null;
 type ContactField = "email" | "telefone";
-type ActivePage = "inicio" | "ocorrencias" | "abordagens" | "consulta" | "mural" | "relatorios" | "usuarios";
+type ActivePage = "inicio" | "ocorrencias" | "retificacoes" | "fila-retificacoes" | "abordagens" | "consulta" | "mural" | "relatorios" | "usuarios";
 
 function show(value: string | null | undefined) {
   return value?.trim() || "Não informado";
@@ -408,6 +410,8 @@ export default function DashboardBottomNav({
               <div className="dashboard-menu-options">
                 <button ref={profileTriggerRef} className="dashboard-menu-option" type="button" onClick={() => { focusReturnRef.current = null; setProfileError(null); setProfileNotice(null); setCopyNotice(null); setSheet("profile"); }} aria-haspopup="dialog"><span className="dashboard-menu-option-icon"><UserRound size={20} aria-hidden="true" /></span><span><strong>Meu perfil</strong><small>Ver e atualizar seus dados</small></span><ArrowRight size={17} aria-hidden="true" /></button>
                 <a className={`dashboard-menu-option${activePage === "consulta" ? " is-selected" : ""}`} href="#/consulta" onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><Search size={20} aria-hidden="true" /></span><span><strong>Consulta operacional</strong><small>Localizar ocorrências e abordagens anteriores</small></span><ArrowRight size={17} aria-hidden="true" /></a>
+                {isActiveRetificationRequester(profile) && <a className={`dashboard-menu-option${activePage === "retificacoes" ? " is-selected" : ""}`} href="#/retificacoes" onClick={() => setSheet(null)} aria-current={activePage === "retificacoes" ? "page" : undefined}><span className="dashboard-menu-option-icon"><ClipboardList size={20} aria-hidden="true" /></span><span><strong>Minhas retificações</strong><small>Acompanhar pedidos de correção dos BOs</small></span><ArrowRight size={17} aria-hidden="true" /></a>}
+                {profile.status === "ativo" && isManagementRole(profile.perfil) && <a className={`dashboard-menu-option${activePage === "fila-retificacoes" ? " is-selected" : ""}`} href="#/retificacoes/fila" onClick={() => setSheet(null)} aria-current={activePage === "fila-retificacoes" ? "page" : undefined}><span className="dashboard-menu-option-icon"><ClipboardList size={20} aria-hidden="true" /></span><span><strong>Fila de retificações</strong><small>Analisar e decidir pedidos pendentes</small></span><ArrowRight size={17} aria-hidden="true" /></a>}
                 <a className={`dashboard-menu-option${activePage === "mural" ? " is-selected" : ""}`} href="#/mural" onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><Megaphone size={20} aria-hidden="true" /></span><span><strong>Mural de avisos</strong><small>Comunicados, alertas e informações internas</small></span>{unreadMuralCount !== null && unreadMuralCount > 0 ? <span className="dashboard-menu-unread-count" aria-label={`${unreadMuralCount} avisos não lidos`}>{unreadMuralCount > 99 ? "99+" : unreadMuralCount}</span> : null}<ArrowRight size={17} aria-hidden="true" /></a>
                 <a className={`dashboard-menu-option${activePage === "relatorios" ? " is-selected" : ""}`} href="#/relatorios" aria-current={activePage === "relatorios" ? "page" : undefined} onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><BarChart3 size={20} aria-hidden="true" /></span><span><strong>Relatórios gerenciais</strong><small>Indicadores agregados do período</small></span><ArrowRight size={17} aria-hidden="true" /></a>
                 {isAdministrator(profile) && <a className={`dashboard-menu-option${activePage === "usuarios" ? " is-selected" : ""}`} href="#/usuarios" aria-current={activePage === "usuarios" ? "page" : undefined} onClick={() => setSheet(null)}><span className="dashboard-menu-option-icon"><UserCog size={20} aria-hidden="true" /></span><span><strong>Gestão de usuários</strong><small>Consultar perfis e situação de acesso</small></span><ArrowRight size={17} aria-hidden="true" /></a>}
