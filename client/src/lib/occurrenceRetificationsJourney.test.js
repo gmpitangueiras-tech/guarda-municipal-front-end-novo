@@ -15,12 +15,12 @@ test("somente Guardas ativos veem a jornada do solicitante", () => {
   assert.equal(isActiveRetificationRequester({ perfil: "Administrador", status: "ativo" }), false);
 });
 
-test("rota de criação codifica o número e valida o UUID do BO", () => {
-  const href = buildOccurrenceRetificationHref(OCCURRENCE_ID, "BO 42 / especial");
+test("rota de criação transporta somente o UUID do BO, sem número ou etiqueta", () => {
+  const href = buildOccurrenceRetificationHref(OCCURRENCE_ID);
   const context = parseOccurrenceRetificationRoute(href.slice(1));
   assert.equal(context.creating, true);
   assert.equal(context.occurrenceId, OCCURRENCE_ID);
-  assert.equal(context.occurrenceLabel, "BO 42 / especial");
+  assert.equal(href.includes("numero="), false);
 });
 
 test("rota inválida não entrega identificador não-UUID ao formulário", () => {

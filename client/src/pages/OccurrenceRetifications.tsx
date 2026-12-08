@@ -331,7 +331,7 @@ export default function OccurrenceRetifications({ profile }: { profile: PerfilFu
             </header>
             <section className="retification-source-card" aria-label="BO selecionado">
               <span className="retification-source-icon"><ClipboardList size={20} aria-hidden="true" /></span>
-              <span><small>BO selecionado</small><strong>{context.occurrenceLabel || "Registro escolhido na lista de ocorrências"}</strong><small>Identificador protegido: {context.occurrenceId}</small></span>
+              <span><small>BO selecionado</small><strong>Registro escolhido na lista de ocorrências</strong><small>Identificador protegido: {context.occurrenceId}</small></span>
               <ShieldCheck size={18} aria-label="Verificação feita pelo servidor" />
             </section>
 

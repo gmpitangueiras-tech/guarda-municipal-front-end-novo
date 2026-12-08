@@ -1,0 +1,20 @@
+{
+  "id": "./#/cofre-local",
+  "name": "Guarda Municipal de Pitangueiras",
+  "short_name": "Guarda Municipal",
+  "description": "Acesso seguro aos serviços da Guarda Municipal de Pitangueiras.",
+  "start_url": "./#/cofre-local",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6f2",
+  "theme_color": "#123b35",
+  "icons": [
+    {
+      "src": "brasao-guarda-pitangueiras.png",
+      "sizes": "200x200",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

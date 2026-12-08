@@ -6,7 +6,6 @@ export type RetificationRequesterProfile = {
 export type RetificationRouteContext = {
   creating: boolean;
   occurrenceId: string | null;
-  occurrenceLabel: string | null;
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -16,9 +15,8 @@ export function isActiveRetificationRequester(profile: RetificationRequesterProf
   return profile.status === "ativo" && (profile.perfil ?? "").trim().toLowerCase() === "guarda";
 }
 
-export function buildOccurrenceRetificationHref(occurrenceId: string, occurrenceLabel: string | null): string {
+export function buildOccurrenceRetificationHref(occurrenceId: string): string {
   const params = new URLSearchParams({ ocorrencia: occurrenceId });
-  if (occurrenceLabel?.trim()) params.set("numero", occurrenceLabel.trim());
   return `#/retificacoes/nova?${params.toString()}`;
 }
 
@@ -29,6 +27,5 @@ export function parseOccurrenceRetificationRoute(hash: string): RetificationRout
   return {
     creating: path === "/retificacoes/nova",
     occurrenceId: UUID_PATTERN.test(rawId) ? rawId : null,
-    occurrenceLabel: params.get("numero")?.trim() || null,
   };
 }

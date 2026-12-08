@@ -2,11 +2,12 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
+import { offlineAppShellPlugin } from "./scripts/offline-app-shell.mjs";
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "/",
   envDir: path.resolve(import.meta.dirname),
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), offlineAppShellPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),

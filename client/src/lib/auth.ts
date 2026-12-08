@@ -282,10 +282,7 @@ export async function updateMyProfile(
 export async function getAuthenticatedProfile(): Promise<PerfilFuncional | null> {
   if (!supabase) return null;
   const { data, error } = await supabase.rpc("gm_my_profile");
-  if (error) {
-    console.error("Não foi possível recuperar o perfil funcional:", error);
-    return null;
-  }
+  if (error) return null;
   const profile = toProfile(data as Partial<PerfilFuncional> | null);
   return profile?.status === "ativo" ? profile : null;
 }

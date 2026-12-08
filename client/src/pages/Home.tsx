@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   IdCard,
+  KeyRound,
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react";
@@ -24,9 +25,10 @@ type HomeProps = {
   onLoginSuccess: (profile: PerfilFuncional) => void;
   onFirstAccess: (profile: { email?: string | null; name?: string | null; cpf?: string | null }) => void;
   onResetRequest: () => void;
+  onOpenOfflineVault: () => void;
 };
 
-export default function Home({ notice, onLoginSuccess, onFirstAccess, onResetRequest }: HomeProps) {
+export default function Home({ notice, onLoginSuccess, onFirstAccess, onResetRequest, onOpenOfflineVault }: HomeProps) {
   const [cpf, setCpf] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -233,6 +235,11 @@ export default function Home({ notice, onLoginSuccess, onFirstAccess, onResetReq
               {isLoading ? <span className="button-loader" aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}
             </button>
           </form>
+
+          <button className="login-offline-vault-entry" type="button" onClick={onOpenOfflineVault}>
+            <KeyRound size={16} aria-hidden="true" />
+            <span>Abrir cofre local</span>
+          </button>
 
         </div>
 

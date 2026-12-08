@@ -60,10 +60,9 @@ export default function Consulta({ profile: _profile }: { profile: PerfilFuncion
   function clear() { const next = consultaFiltersDefault(); setDraft(next); setFilters(next); void load(next); }
   function open(result: ConsultaResult) {
     if (result.kind === "ocorrencia") {
-      window.location.hash = `#/ocorrencias/${encodeURIComponent(result.item.numero_ocorrencia ?? result.item.id)}`;
+      window.location.hash = `#/ocorrencias/${encodeURIComponent(result.item.id)}`;
     } else {
-      const identifier = result.kind === "pessoas" ? result.item.pessoa?.nome ?? result.item.pessoa?.rg ?? result.item.id : result.item.veiculo?.placa ?? result.item.id;
-      window.location.hash = `#/abordagens?tipo=${result.kind}&id=${encodeURIComponent(result.item.id)}&busca=${encodeURIComponent(identifier)}`;
+      window.location.hash = `#/abordagens?tipo=${result.kind}&id=${encodeURIComponent(result.item.id)}`;
     }
   }
 

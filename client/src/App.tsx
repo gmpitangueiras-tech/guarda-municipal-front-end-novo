@@ -3,7 +3,9 @@ import FirstAccess from "./pages/FirstAccess";
 import Home from "./pages/Home";
 import ResetPassword from "./pages/ResetPassword";
 import ResetRequest from "./pages/ResetRequest";
+import OfflineVaultPage from "./pages/OfflineVault";
 import { getAuthenticatedProfile, signOut, type PerfilFuncional } from "./lib/auth";
+import { offlineVault } from "./lib/offlineVault";
 import { supabase } from "./lib/supabase";
 import { countUnreadMuralNotices } from "./lib/mural";
 import brasaoGuarda from "./assets/brasao-guarda-pitangueiras.png";
@@ -20,6 +22,7 @@ type Screen =
   | "first-access"
   | "reset-request"
   | "reset-password"
+  | "offline-vault"
   | "dashboard"
   | "occurrences"
   | "retifications"
@@ -57,6 +60,7 @@ function readRoute(): Route {
   if (path.startsWith("/redefinir-senha")) return { screen: "reset-password", tokenHash: params.get("token_hash") };
   if (path.startsWith("/redefinir")) return { screen: "reset-request", tokenHash: null };
   if (path.startsWith("/primeiro-acesso")) return { screen: "first-access", tokenHash: null };
+  if (path.startsWith("/cofre-local")) return { screen: "offline-vault", tokenHash: null };
   // A rota de registro vem antes: /ocorrencias/nova não é detalhe de ocorrência.
   if (path.startsWith("/ocorrencias/nova")) return { screen: "occurrence-new", tokenHash: null };
   if (path.startsWith("/abordagens/nova")) return { screen: "approach-new", tokenHash: null };
@@ -111,6 +115,7 @@ export default function App() {
     window.addEventListener("hashchange", onHashChange);
 
     const subscription = supabase?.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") offlineVault.lock();
       if (event === "PASSWORD_RECOVERY") {
         setRoute({ screen: "reset-password", tokenHash: null });
       }
@@ -125,9 +130,8 @@ export default function App() {
       const protectedScreen =
         startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users";
       if (supabase && (startingScreen === "login" || protectedScreen)) {
-        const { data, error } = await supabase.auth.getSession();
+        const { data } = await supabase.auth.getSession();
         if (!active) return;
-        if (error) console.warn("Não foi possível recuperar a sessão Supabase.", error);
 
         if (data.session) {
           const restoredProfile = await getAuthenticatedProfile();
@@ -172,6 +176,7 @@ export default function App() {
   }
 
   async function handleSignOut() {
+    offlineVault.lock();
     await signOut();
     setProfile(null);
     setUnreadNotificationCount(null);
@@ -205,6 +210,10 @@ export default function App() {
         }}
       />
     );
+  }
+
+  if (route.screen === "offline-vault") {
+    return <OfflineVaultPage onlineProfile={profile} onBack={() => profile ? goTo("dashboard", "#/inicio") : goTo("login")} />;
   }
 
   if (route.screen === "reset-request") {
@@ -243,6 +252,7 @@ export default function App() {
         unreadMuralCount={unreadMuralCount}
         onSignOut={handleSignOut}
         onProfileUpdated={setProfile}
+        onOpenOfflineVault={() => goTo("offline-vault", "#/cofre-local")}
       >
         <Suspense fallback={<main className="session-boot" role="status" aria-live="polite"><h1>{fallback}</h1><p>Carregando suas informações.</p></main>}>
           {route.screen === "dashboard" ? (
@@ -291,6 +301,7 @@ export default function App() {
         setNotice(null);
         goTo("reset-request", "#/redefinir");
       }}
+      onOpenOfflineVault={() => goTo("offline-vault", "#/cofre-local")}
     />
   );
 }

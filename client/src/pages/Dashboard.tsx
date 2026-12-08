@@ -48,8 +48,7 @@ export default function Dashboard({ profile, onUnreadCountChange }: DashboardPro
       const next = await loadDashboardData(profile.id, profile.perfil);
       setData(next);
       hasLoadedRef.current = true;
-    } catch (cause) {
-      console.error("Erro ao carregar o painel do Guarda:", cause);
+    } catch {
       setError("Não foi possível carregar seus dados agora. Verifique a conexão e tente novamente.");
     } finally {
       setIsLoading(false);
@@ -71,8 +70,7 @@ export default function Dashboard({ profile, onUnreadCountChange }: DashboardPro
     try {
       await setAllNotificationReadState(profile.id, isRead);
       await refresh();
-    } catch (cause) {
-      console.error("Erro ao atualizar todas as notificações:", cause);
+    } catch {
       setActionError("Não foi possível atualizar as notificações. Tente novamente.");
     } finally {
       setIsBusy(false);
@@ -85,8 +83,7 @@ export default function Dashboard({ profile, onUnreadCountChange }: DashboardPro
     try {
       await setNotificationReadState(profile.id, item.id, !item.lida);
       await refresh();
-    } catch (cause) {
-      console.error("Erro ao atualizar notificação:", cause);
+    } catch {
       setActionError("Não foi possível atualizar esta notificação.");
     } finally {
       setIsBusy(false);
@@ -99,8 +96,7 @@ export default function Dashboard({ profile, onUnreadCountChange }: DashboardPro
     try {
       if (!item.lida) await setNotificationReadState(profile.id, item.id, true);
       window.location.assign(notificationDestination(item));
-    } catch (cause) {
-      console.error("Erro ao abrir notificação:", cause);
+    } catch {
       setActionError("Não foi possível abrir o aviso. Tente novamente.");
       setIsBusy(false);
     }

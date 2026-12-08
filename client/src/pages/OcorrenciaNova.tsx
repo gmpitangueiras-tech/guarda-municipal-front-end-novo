@@ -603,8 +603,8 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
     );
   }
 
-  function concluirRegistro(numero: string | null, foiRapido: boolean) {
-    gravarAviso(numero ? `BO registrado — Ocorrência ${numero}` : "Registro enviado ao servidor.");
+  function concluirRegistro(foiRapido: boolean) {
+    gravarAviso(foiRapido ? "Registro rápido enviado ao servidor." : "Registro enviado ao servidor.");
     window.location.hash = foiRapido ? "#/ocorrencias?aba=complementar" : "#/ocorrencias";
   }
 
@@ -655,7 +655,7 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
           return;
         }
       }
-      concluirRegistro(numero, modo === "rapido");
+      concluirRegistro(modo === "rapido");
     } catch (cause) {
       setErroServidor(
         cause instanceof Error && cause.message

@@ -861,7 +861,7 @@ function DetalheOcorrencia({
         {podeSolicitarRetificacao ? (
           <section className="occurrence-retification-entry" aria-label="Retificação do boletim">
             <div><strong>Encontrou uma informação incorreta?</strong><p>Envie uma solicitação para revisão da supervisão. O BO original não será alterado até a decisão.</p></div>
-            <a href={buildOccurrenceRetificationHref(item.id, item.identidade)} className="occurrence-retification-button">
+            <a href={buildOccurrenceRetificationHref(item.id)} className="occurrence-retification-button">
               <ClipboardList size={16} aria-hidden="true" /> Solicitar retificação <ArrowRight size={16} aria-hidden="true" />
             </a>
           </section>
@@ -1001,7 +1001,7 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
     void buscarOcorrenciaPorNumero(numero)
       .then((item) => {
         if (item) {
-          numeroAberto.current = item.numero_ocorrencia ?? item.id;
+          numeroAberto.current = item.id;
           setAberto(item);
           return;
         }
@@ -1021,7 +1021,7 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
   const mudarAba = (aba: AbaOcorrencia) => mudarFiltro((atual) => ({ ...atual, aba }));
 
   function abrir(item: OcorrenciaItem) {
-    numeroAberto.current = item.numero_ocorrencia ?? item.id;
+    numeroAberto.current = item.id;
     setDetalheErro(null);
     setDetalhePorId(null);
     setAberto(item);

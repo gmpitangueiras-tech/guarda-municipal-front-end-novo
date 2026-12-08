@@ -858,7 +858,7 @@ export async function loadOfficerOptions(): Promise<OfficerOption[]> {
 }
 
 /* ------------------------------------------------------------------ *
- * URL (#/ocorrencias?aba=...&busca=...) e ordenação persistente.
+ * URL segura com filtros categóricos e ordenação persistente.
  * ------------------------------------------------------------------ */
 
 const ABAS_VALIDAS: AbaOcorrencia[] = [
@@ -871,9 +871,14 @@ const ABAS_VALIDAS: AbaOcorrencia[] = [
   "inconsistente",
 ];
 const ORDENACOES_VALIDAS: OrdenacaoOcorrencia[] = ["recentes", "antigas", "sem_fechar", "tipo"];
+const UUID_OCORRENCIA = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHAVE_ORDENACAO = "gm.occurrences.ordenacao";
 
 export const CHAVE_AVISO_REGISTRO = "gm.occurrences.aviso";
+const AVISOS_REGISTRO_PERMITIDOS = [
+  "Registro enviado ao servidor.",
+  "Registro rápido enviado ao servidor.",
+] as const;
 
 export function lerOrdenacaoPersistida(): OrdenacaoOcorrencia {
   try {
@@ -893,7 +898,8 @@ export function gravarOrdenacao(ordenacao: OrdenacaoOcorrencia) {
   }
 }
 
-export function gravarAviso(mensagem: string) {
+export function gravarAviso(mensagem: (typeof AVISOS_REGISTRO_PERMITIDOS)[number]) {
+  if (!AVISOS_REGISTRO_PERMITIDOS.includes(mensagem)) return;
   try {
     window.sessionStorage.setItem(CHAVE_AVISO_REGISTRO, mensagem);
   } catch {
@@ -905,7 +911,7 @@ export function lerEliminarAviso(): string | null {
   try {
     const valor = window.sessionStorage.getItem(CHAVE_AVISO_REGISTRO);
     if (valor) window.sessionStorage.removeItem(CHAVE_AVISO_REGISTRO);
-    return valor;
+    return AVISOS_REGISTRO_PERMITIDOS.includes(valor as (typeof AVISOS_REGISTRO_PERMITIDOS)[number]) ? valor : null;
   } catch {
     return null;
   }
@@ -935,17 +941,17 @@ export function lerFiltroDaUrl(): LeituraUrl {
   const filtro: FiltroOcorrencias = {
     ...FILTRO_VAZIO,
     aba: abaParam && ABAS_VALIDAS.includes(abaParam as AbaOcorrencia) ? (abaParam as AbaOcorrencia) : "todas",
-    busca: params.get("busca") ?? "",
+    busca: "",
     janela: params.get("janela") === "encerramento" ? "encerramento" : "inicio",
-    de: params.get("de") ?? "",
-    ate: params.get("ate") ?? "",
+    de: "",
+    ate: "",
     tipo: lista("tipo"),
     origem: lista("origem"),
     gravidade: lista("gravidade"),
     qualidade: lista("qual"),
     situacao: lista("situacao"),
-    gmId: params.get("gm") ?? "",
-    local: params.get("local") ?? "",
+    gmId: "",
+    local: "",
     somenteComBo: params.get("bo") === "somente",
     somenteSemBo: params.get("bo") === "ausente",
   };
@@ -959,21 +965,16 @@ export function lerFiltroDaUrl(): LeituraUrl {
   };
 }
 
-/** Consulta (`aba=...&busca=...`) que representa o recorte atual da lista. */
+/** Consulta que serializa somente filtros não textuais e não identificadores. */
 export function construirQuery(filtro: FiltroOcorrencias, ordenacao: OrdenacaoOcorrencia): string {
   const params = new URLSearchParams();
   if (filtro.aba !== "todas") params.set("aba", filtro.aba);
-  if (filtro.busca.trim()) params.set("busca", filtro.busca.trim());
   if (filtro.janela !== "inicio") params.set("janela", filtro.janela);
-  if (filtro.de) params.set("de", filtro.de);
-  if (filtro.ate) params.set("ate", filtro.ate);
   if (filtro.tipo.length) params.set("tipo", filtro.tipo.join(","));
   if (filtro.origem.length) params.set("origem", filtro.origem.join(","));
   if (filtro.gravidade.length) params.set("gravidade", filtro.gravidade.join(","));
   if (filtro.qualidade.length) params.set("qual", filtro.qualidade.join(","));
   if (filtro.situacao.length) params.set("situacao", filtro.situacao.join(","));
-  if (filtro.gmId) params.set("gm", filtro.gmId);
-  if (filtro.local.trim()) params.set("local", filtro.local.trim());
   if (filtro.somenteComBo) params.set("bo", "somente");
   else if (filtro.somenteSemBo) params.set("bo", "ausente");
   if (ordenacao !== "recentes") params.set("ordem", ordenacao);
@@ -982,7 +983,7 @@ export function construirQuery(filtro: FiltroOcorrencias, ordenacao: OrdenacaoOc
 
 export function escreverUrl(filtro: FiltroOcorrencias, ordenacao: OrdenacaoOcorrencia, detalhe: string | null, push = false) {
   const query = construirQuery(filtro, ordenacao);
-  const caminho = detalhe ? `/ocorrencias/${encodeURIComponent(detalhe)}` : "/ocorrencias";
+  const caminho = detalhe && UUID_OCORRENCIA.test(detalhe) ? `/ocorrencias/${encodeURIComponent(detalhe)}` : "/ocorrencias";
   const hash = `#${caminho}${query ? `?${query}` : ""}`;
   if (hash === window.location.hash) return;
   if (push) {
