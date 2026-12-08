@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   createOfflineDraftsData,
+  createCompleteDraftPayload,
   createQuickDraftPayload,
   OfflineDraftDataError,
+  parseCompleteDraftPayload,
   parseQuickDraftPayload,
 } from "./offlineDraftsData.ts";
 
@@ -184,4 +186,13 @@ test("listagem filtra BO Rápido e exclusão exige confirmação explícita", as
   await assert.rejects(drafts.deleteQuickDraft(OWNER, DRAFT_ID, false));
   await drafts.deleteQuickDraft(OWNER, DRAFT_ID, true);
   assert.equal(vault.calls.at(-1).confirmed, true);
+});
+
+test("BO Completo preserva envolvidos, assinaturas e a mesma chave de replay na retomada", () => {
+  const envolvidos = [{ id: "60000000-0000-4000-8000-000000000006", tipo: "vitima", nome_completo: "Pessoa sintética", cpf: null, telefone: null, observacoes: null, assinatura_data_url: "data:image/png;base64,AA==" }];
+  const payload = createCompleteDraftPayload(FORM, envolvidos, 6, "70000000-0000-4000-8000-000000000007");
+  assert.equal(payload.mode, "completo");
+  assert.equal(payload.idempotencyKey, "70000000-0000-4000-8000-000000000007");
+  assert.deepEqual(parseCompleteDraftPayload(payload).envolvidos, envolvidos);
+  assert.throws(() => parseCompleteDraftPayload({ ...payload, idempotencyKey: "outra-chave" }), hasDraftCode("invalid_payload"));
 });

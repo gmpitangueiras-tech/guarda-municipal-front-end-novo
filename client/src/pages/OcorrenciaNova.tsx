@@ -505,6 +505,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
   const [draftSaveState, setDraftSaveState] = useState<"idle" | "saving" | "saved" | "locked" | "disabled" | "error" | "queued">("idle");
   const [draftSaveError, setDraftSaveError] = useState<string | null>(null);
   const [draftQueueNotice, setDraftQueueNotice] = useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => crypto.randomUUID());
   const draftSaveRef = useRef<Promise<string> | null>(null);
   const draftIdRef = useRef<string | null>(null);
 
@@ -549,14 +550,16 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
     }
     let active = true;
     setDraftSaveState("saving");
-    void offlineDraftsData.getQuickDraft(profile.id, draftIdToResume).then((record) => {
+    const abrir = offlineDraftsData.getQuickDraft(profile.id, draftIdToResume)
+      .catch(() => offlineDraftsData.getCompleteDraft(profile.id, draftIdToResume));
+    void abrir.then((record) => {
       if (!active) return;
       const restoredAttachments: AnexoRascunho[] = record.files.flatMap((stored) => {
         const file = new File([stored.blob], stored.name, { type: stored.type });
         const tipo = classificarAnexo(file);
         return tipo ? [{ id: stored.id, file, tipo }] : [];
       });
-      setModo("rapido");
+      setModo(record.payload.mode);
       setForm({ ...record.payload.form });
       setEnvolvidos([...record.payload.envolvidos]);
       setAnexos(restoredAttachments);
@@ -564,6 +567,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
       setMaxima(record.payload.step);
       setDraftId(record.summary.id);
       draftIdRef.current = record.summary.id;
+      setIdempotencyKey(record.payload.idempotencyKey);
       const queued = record.summary.state === "ready";
       setDraftQueued(queued);
       setDraftSaveState(queued ? "queued" : "saved");
@@ -613,8 +617,37 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
     }
   }
 
+  async function salvarRascunhoCompletoLocal(): Promise<string> {
+    if (!vaultEnabled) { setDraftSaveState("disabled"); throw new Error("feature_disabled"); }
+    if (!offlineVault.isUnlocked(profile.id)) { setDraftSaveState("locked"); throw new Error("vault_locked"); }
+    setDraftSaveState("saving");
+    const pending = (draftSaveRef.current ? draftSaveRef.current.catch(() => "") : Promise.resolve("")).then(() => offlineDraftsData.saveCompleteDraft({
+      ownerProfileId: profile.id,
+      id: draftIdRef.current ?? undefined,
+      form: { ...form } as QuickDraftFormState,
+      envolvidos: [...envolvidos],
+      step: indice,
+      idempotencyKey,
+      files: anexos.map((anexo) => ({ id: anexo.id, name: anexo.file.name, type: anexo.file.type, blob: anexo.file })),
+    }));
+    draftSaveRef.current = pending;
+    try {
+      const savedId = await pending;
+      draftIdRef.current = savedId;
+      setDraftId(savedId);
+      setDraftSaveState("saved");
+      return savedId;
+    } catch (error) {
+      setDraftSaveState("error");
+      setDraftSaveError(mensagemErroRascunho(error));
+      throw error;
+    } finally {
+      if (draftSaveRef.current === pending) draftSaveRef.current = null;
+    }
+  }
+
   useEffect(() => {
-    if (modo !== "rapido" || registroCriado || draftQueued) return;
+    if (!modo || registroCriado || draftQueued) return;
     if (!vaultEnabled) {
       setDraftSaveState("disabled");
       return;
@@ -625,7 +658,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
     }
     let ativo = true;
     const timer = window.setTimeout(() => {
-      void salvarRascunhoLocal().catch(() => {
+      void (modo === "rapido" ? salvarRascunhoLocal() : salvarRascunhoCompletoLocal()).catch(() => {
         if (ativo) setDraftSaveState("error");
       });
     }, 650);
@@ -633,7 +666,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
       ativo = false;
       window.clearTimeout(timer);
     };
-  }, [modo, indice, form, anexos, profile.id, vaultEnabled, draftQueued, registroCriado]);
+  }, [modo, indice, form, anexos, envolvidos, idempotencyKey, profile.id, vaultEnabled, draftQueued, registroCriado]);
 
   function alterar<K extends keyof Formulario>(campo: K, valor: Formulario[K]) {
     setForm((atual) => ({ ...atual, [campo]: valor }));
@@ -677,6 +710,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
     setDraftSaveState("idle");
     setDraftSaveError(null);
     setDraftQueueNotice(null);
+    setIdempotencyKey(crypto.randomUUID());
   }
 
   function voltarAosModos() {
@@ -728,6 +762,23 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function enfileirarCompletoLocal() {
+    if (modo !== "completo" || !vaultEnabled || !offlineVault.isUnlocked(profile.id) || draftQueued) return;
+    const errosAtuais = validar(form, "completo", assinante);
+    setErros(errosAtuais);
+    if (Object.keys(errosAtuais).length) { setErroServidor("Confira os campos obrigatórios antes de preparar a fila local."); return; }
+    setEnviando(true);
+    try {
+      const id = await salvarRascunhoCompletoLocal();
+      const queuedId = await offlineDraftsData.enqueueCompleteDraft(profile.id, id, montarDados(form, "completo"));
+      setOutboxId(queuedId);
+      setDraftQueued(true);
+      setDraftSaveState("queued");
+      setDraftQueueNotice("BO Completo colocado na fila cifrada. Nada foi enviado ou confirmado pelo servidor.");
+    } catch (error) { setDraftSaveError(mensagemErroRascunho(error)); }
+    finally { setEnviando(false); }
   }
 
   async function sincronizarFilaAgora() {
@@ -829,9 +880,13 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
       let occurrenceId = registroCriado?.id;
       let numero = registroCriado?.numero ?? null;
       if (!occurrenceId) {
+        if (modo === "completo" && vaultEnabled && offlineVault.isUnlocked(profile.id)) {
+          await salvarRascunhoCompletoLocal();
+        }
         const resultado = await registrarOcorrencia(
           montarDados(form, modo),
           modo === "completo" ? envolvidos : [],
+          idempotencyKey,
         );
         occurrenceId = resultado.id;
         numero = resultado.numero_ocorrencia;
@@ -1039,6 +1094,14 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
           </div>
         ) : (
           <>
+            {vaultEnabled ? (
+              <div className="occurrence-new-live is-info" role="status">
+                <LockKeyhole size={15} aria-hidden="true" />
+                <span>{draftSaveState === "saving" ? "Salvando uma cópia cifrada deste BO neste aparelho…" : draftSaveState === "saved" ? "Rascunho do BO Completo salvo neste aparelho." : draftSaveState === "locked" ? "Desbloqueie o cofre local para habilitar a recuperação." : "A recuperação local mantém a mesma chave de intenção para evitar duplicidade."}</span>
+              </div>
+            ) : null}
+            {draftQueueNotice ? <p className="occurrence-saved-status" role="status"><CheckCircle2 size={17} aria-hidden="true" />{draftQueueNotice}</p> : null}
+            {draftQueued ? <button type="button" className="occurrences-clear-button" onClick={() => void sincronizarFilaAgora()} disabled={!online || syncingQueue || !offlineVault.isUnlocked(profile.id)}><RefreshCw size={15} className={syncingQueue ? "spin" : undefined} aria-hidden="true" /> {syncingQueue ? "Sincronizando…" : "Sincronizar agora"}</button> : null}
             <nav className="occurrence-new-steps" aria-label="Etapas do BO Completo">
               {ETAPAS.map((item, posicao) => (
                 <button
@@ -1196,10 +1259,13 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
                   <button type="button" className="occurrences-clear-button" onClick={voltarAosModos} disabled={desabilitado}><ArrowLeft size={15} aria-hidden="true" /> Trocar modo</button>
                 )}
                 {indice === ETAPAS.length - 1 ? (
-                  <button type="button" className="occurrences-apply-button" onClick={() => void registrar()} disabled={enviando || !online}>
-                    {enviando ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : registroCriado ? <RefreshCw size={15} aria-hidden="true" /> : <FilePlus2 size={15} aria-hidden="true" />}
-                    <span>{enviando ? (registroCriado ? "Enviando anexos…" : "Concluindo no servidor…") : registroCriado ? "Tentar anexos pendentes" : "Concluir BO Completo"}</span>
-                  </button>
+                  <>
+                    {vaultEnabled && offlineVault.isUnlocked(profile.id) && !draftQueued && !registroCriado ? <button type="button" className="occurrences-clear-button" onClick={() => void enfileirarCompletoLocal()} disabled={enviando}><FilePlus2 size={15} aria-hidden="true" /> Preparar fila local</button> : null}
+                    <button type="button" className="occurrences-apply-button" onClick={() => void registrar()} disabled={enviando || !online || draftQueued}>
+                      {enviando ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : registroCriado ? <RefreshCw size={15} aria-hidden="true" /> : <FilePlus2 size={15} aria-hidden="true" />}
+                      <span>{enviando ? (registroCriado ? "Enviando anexos…" : "Concluindo no servidor…") : registroCriado ? "Tentar anexos pendentes" : "Concluir BO Completo"}</span>
+                    </button>
+                  </>
                 ) : (
                   <button type="button" className="occurrences-apply-button" onClick={avancar} disabled={desabilitado}><span>Continuar</span><ArrowRight size={15} aria-hidden="true" /></button>
                 )}

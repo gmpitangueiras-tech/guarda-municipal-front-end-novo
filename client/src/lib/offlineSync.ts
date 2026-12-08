@@ -138,14 +138,28 @@ async function processClaim(
   const envelope = object(snapshot);
   const occurrence = object(envelope?.payload);
   const data = object(occurrence?.serverData);
-  if (!envelope || envelope.mode !== "bo_rapido" || !data || !UUID.test(claim.idempotencyKey)) {
+  const envolvidos = Array.isArray(occurrence?.envolvidos) ? occurrence.envolvidos : [];
+  const dados = data && envelope?.mode === "bo_completo" ? {
+    ...data,
+    envolvidos: envolvidos.map((envolvido) => {
+      const item = object(envolvido);
+      if (!item) return envolvido;
+      const { assinatura_data_url: _assinatura, ...semAssinatura } = item;
+      return semAssinatura;
+    }),
+    assinaturas: envolvidos.flatMap((envolvido) => {
+      const item = object(envolvido);
+      return item?.assinatura_data_url ? [{ envolvido_id: item.id, assinatura_data_url: item.assinatura_data_url }] : [];
+    }),
+  } : data;
+  if (!envelope || !["bo_rapido", "bo_completo"].includes(String(envelope.mode)) || !data || !UUID.test(claim.idempotencyKey)) {
     await vault.settleClaim(claim, { state: "needs_input", errorCode: "invalid_payload" });
     return "stopped";
   }
   let response: Awaited<ReturnType<SupabaseLike["rpc"]>>;
   try {
     response = await client.rpc("gm_registrar_ocorrencia_idempotente", {
-      p_dados: data,
+      p_dados: dados,
       p_equipe: [],
       p_idempotency_key: claim.idempotencyKey,
     });

@@ -691,6 +691,7 @@ export type ResultadoConclusao = {
 export async function registrarOcorrencia(
   dados: DadosNovoRegistro,
   envolvidos: EnvolvidoNovo[] = [],
+  idempotencyKey?: string,
 ): Promise<ResultadoRegistro> {
   const dadosComFilhos = {
     ...dados,
@@ -701,9 +702,12 @@ export async function registrarOcorrencia(
         : [],
     ),
   };
-  const resposta = objetoBruto(
-    await rpcJson<unknown>("gm_registrar_ocorrencia", { p_dados: dadosComFilhos, p_equipe: [] }),
-  );
+  const resposta = objetoBruto(await rpcJson<unknown>(
+    idempotencyKey ? "gm_registrar_ocorrencia_idempotente" : "gm_registrar_ocorrencia",
+    idempotencyKey
+      ? { p_dados: dadosComFilhos, p_equipe: [], p_idempotency_key: idempotencyKey }
+      : { p_dados: dadosComFilhos, p_equipe: [] },
+  ));
   return {
     id: texto(resposta.id),
     numero_ocorrencia: textoOpcional(resposta.numero_ocorrencia),
