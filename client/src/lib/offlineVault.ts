@@ -874,7 +874,11 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       const draft = await api.getDraft(ownerProfileId, draftId);
       const key = assertUnlocked(ownerProfileId);
       const id = newId();
-      const idempotencyKey = newId();
+      const payloadRecord = draft.payload && typeof draft.payload === "object" && !Array.isArray(draft.payload)
+        ? draft.payload as Record<string, unknown>
+        : null;
+      const snapshotKey = payloadRecord?.idempotencyKey;
+      const idempotencyKey = typeof snapshotKey === "string" && UUID_PATTERN.test(snapshotKey) ? snapshotKey : newId();
       const immutablePayload = {
         draftId,
         mode: draft.mode,

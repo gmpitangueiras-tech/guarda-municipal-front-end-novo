@@ -243,17 +243,20 @@ test("exclusão exige confirmação explícita e remoção confirmada apaga some
 test("enfileirar marca o draft como ready atomicamente e congela o snapshot cifrado", async () => {
   await withVault(async (vault, name) => {
     await vault.createVault({ id: PROFILE_A, displayName: "Perfil A" }, SECRET_A);
+    const idempotencyKey = "40000000-0000-4000-8000-000000000004";
     const draftId = await vault.saveDraft({
       ownerProfileId: PROFILE_A,
       mode: "bo_rapido",
-      payload: { schemaVersion: 1, relato: "conteúdo sintético" },
+      payload: { schemaVersion: 1, relato: "conteúdo sintético", idempotencyKey },
     });
 
     const outboxId = await vault.enqueueDraft(PROFILE_A, draftId);
     const [summary] = await vault.listDrafts(PROFILE_A);
     assert.equal(summary.state, "ready");
     assert.ok(summary.updatedAt);
-    assert.equal((await vault.listOutbox(PROFILE_A))[0].id, outboxId);
+    const [outboxSummary] = await vault.listOutbox(PROFILE_A);
+    assert.equal(outboxSummary.id, outboxId);
+    assert.equal(outboxSummary.idempotencyKey, idempotencyKey);
     const db = await openDatabase(name);
     const outboxRow = await new Promise((resolve, reject) => {
       const request = db.transaction("outbox", "readonly").objectStore("outbox").get(outboxId);
@@ -266,7 +269,7 @@ test("enfileirar marca o draft como ready atomicamente e congela o snapshot cifr
     assert.deepEqual(await vault.getOutboxPayload(PROFILE_A, outboxId), {
       draftId,
       mode: "bo_rapido",
-      payload: { schemaVersion: 1, relato: "conteúdo sintético" },
+      payload: { schemaVersion: 1, relato: "conteúdo sintético", idempotencyKey },
       fileIds: [],
     });
     await assert.rejects(

@@ -781,6 +781,34 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
     finally { setEnviando(false); }
   }
 
+  async function concluirCompletoPelaFila(): Promise<{ id: string; numero: string | null } | null> {
+    const id = await salvarRascunhoCompletoLocal();
+    const queuedId = await offlineDraftsData.enqueueCompleteDraft(profile.id, id, montarDados(form, "completo"));
+    setOutboxId(queuedId);
+    setDraftQueued(true);
+    setDraftSaveState("queued");
+    setDraftSaveError(null);
+    setDraftQueueNotice("BO Completo preparado na fila cifrada. Aguardando confirmação do servidor…");
+
+    const result = await offlineSync.syncOwner(profile.id);
+    const receipt = await offlineVault.getOutboxReceipt(profile.id, queuedId).catch(() => null);
+    if (!receipt) {
+      setDraftQueueNotice(result.state === "needs_auth"
+        ? "A fila foi preservada. Entre novamente com o mesmo perfil e tente sincronizar."
+        : result.state === "retry_scheduled"
+          ? "A tentativa não foi confirmada. A fila permanece preservada para retry."
+          : "Nenhum recibo de servidor foi confirmado. A fila permanece preservada para recuperação.");
+      return null;
+    }
+
+    setDraftQueued(false);
+    setDraftSaveState("saved");
+    setDraftQueueNotice(receipt.numero_ocorrencia
+      ? `BO Completo confirmado no servidor — Ocorrência ${receipt.numero_ocorrencia}.`
+      : "BO Completo confirmado no servidor; recibo salvo neste aparelho.");
+    return { id: receipt.id, numero: receipt.numero_ocorrencia };
+  }
+
   async function sincronizarFilaAgora() {
     if (!vaultEnabled || !offlineVault.isUnlocked(profile.id) || syncingQueue) return;
     setSyncingQueue(true);
@@ -881,15 +909,19 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
       let numero = registroCriado?.numero ?? null;
       if (!occurrenceId) {
         if (modo === "completo" && vaultEnabled && offlineVault.isUnlocked(profile.id)) {
-          await salvarRascunhoCompletoLocal();
+          const recibo = await concluirCompletoPelaFila();
+          if (!recibo) return;
+          occurrenceId = recibo.id;
+          numero = recibo.numero;
+        } else {
+          const resultado = await registrarOcorrencia(
+            montarDados(form, modo),
+            modo === "completo" ? envolvidos : [],
+            idempotencyKey,
+          );
+          occurrenceId = resultado.id;
+          numero = resultado.numero_ocorrencia;
         }
-        const resultado = await registrarOcorrencia(
-          montarDados(form, modo),
-          modo === "completo" ? envolvidos : [],
-          idempotencyKey,
-        );
-        occurrenceId = resultado.id;
-        numero = resultado.numero_ocorrencia;
         setRegistroCriado({ id: occurrenceId, numero });
       }
 
