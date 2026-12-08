@@ -17,6 +17,7 @@ const Consulta = lazy(() => import("./pages/Consulta"));
 const Mural = lazy(() => import("./pages/Mural"));
 const Reports = lazy(() => import("./pages/Reports"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
+const AdminGovernance = lazy(() => import("./pages/AdminGovernance"));
 
 type Screen =
   | "login"
@@ -34,7 +35,8 @@ type Screen =
   | "consulta"
   | "mural"
   | "reports"
-  | "users";
+  | "users"
+  | "governance";
 
 type ProfileSeed = {
   email?: string | null;
@@ -76,6 +78,7 @@ function readRoute(): Route {
   if (path.startsWith("/abordagens/nova")) return { screen: "approach-new", tokenHash: null };
   if (path === "mural" || path.startsWith("/mural")) return { screen: "mural", tokenHash: null };
   if (path.startsWith("/relatorios")) return { screen: "reports", tokenHash: null };
+  if (path.startsWith("/governanca")) return { screen: "governance", tokenHash: null };
   if (path.startsWith("/usuarios")) return { screen: "users", tokenHash: null };
   if (path.startsWith("/consulta")) return { screen: "consulta", tokenHash: null };
   if (path === "/retificacoes/fila") return { screen: "retification-queue", tokenHash: null };
@@ -174,14 +177,14 @@ export default function App() {
       }
       if (event === "SIGNED_OUT") {
         setProfile(null);
-        if (["dashboard", "occurrences", "retifications", "retification-queue", "occurrence-new", "approaches", "approach-new", "consulta", "mural", "reports", "users"].includes(readRoute().screen))
+        if (["dashboard", "occurrences", "retifications", "retification-queue", "occurrence-new", "approaches", "approach-new", "consulta", "mural", "reports", "users", "governance"].includes(readRoute().screen))
           setRoute({ screen: "login", tokenHash: null });
       }
     })?.data?.subscription;
 
     async function restoreSession() {
       const protectedScreen =
-        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users";
+        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" || startingScreen === "governance";
       if (supabase && (startingScreen === "login" || protectedScreen)) {
         const { data } = await supabase.auth.getSession();
         if (!active) return;
@@ -193,7 +196,7 @@ export default function App() {
             setProfile(restoredProfile);
             setRoute({
               screen:
-                startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" ? startingScreen : "dashboard",
+                startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" || startingScreen === "governance" ? startingScreen : "dashboard",
               tokenHash: null,
               draftId: startingRoute.draftId,
             });
@@ -291,15 +294,15 @@ export default function App() {
     );
   }
 
-  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "retifications" || route.screen === "retification-queue" || route.screen === "occurrence-new" || route.screen === "approaches" || route.screen === "approach-new" || route.screen === "consulta" || route.screen === "mural" || route.screen === "reports" || route.screen === "users")) {
-    const activePage = route.screen === "dashboard" ? "inicio" : route.screen === "retifications" ? "retificacoes" : route.screen === "retification-queue" ? "fila-retificacoes" : route.screen === "approaches" || route.screen === "approach-new" ? "abordagens" : route.screen === "consulta" ? "consulta" : route.screen === "mural" ? "mural" : route.screen === "reports" ? "relatorios" : route.screen === "users" ? "usuarios" : "ocorrencias";
+  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "retifications" || route.screen === "retification-queue" || route.screen === "occurrence-new" || route.screen === "approaches" || route.screen === "approach-new" || route.screen === "consulta" || route.screen === "mural" || route.screen === "reports" || route.screen === "users" || route.screen === "governance")) {
+    const activePage = route.screen === "dashboard" ? "inicio" : route.screen === "retifications" ? "retificacoes" : route.screen === "retification-queue" ? "fila-retificacoes" : route.screen === "approaches" || route.screen === "approach-new" ? "abordagens" : route.screen === "consulta" ? "consulta" : route.screen === "mural" ? "mural" : route.screen === "reports" ? "relatorios" : route.screen === "users" ? "usuarios" : route.screen === "governance" ? "governanca" : "ocorrencias";
     const fallback = route.screen === "dashboard"
       ? "Preparando seu painel"
           : route.screen === "occurrences"
         ? "Preparando ocorrências"
           : route.screen === "retifications" ? "Preparando suas retificações"
           : route.screen === "retification-queue" ? "Preparando fila de retificações"
-          : route.screen === "approaches" || route.screen === "approach-new" ? "Preparando abordagens" : route.screen === "consulta" ? "Preparando consulta" : route.screen === "mural" ? "Preparando o Mural" : route.screen === "reports" ? "Preparando relatórios" : route.screen === "users" ? "Preparando usuários" : "Preparando registro";
+          : route.screen === "approaches" || route.screen === "approach-new" ? "Preparando abordagens" : route.screen === "consulta" ? "Preparando consulta" : route.screen === "mural" ? "Preparando o Mural" : route.screen === "reports" ? "Preparando relatórios" : route.screen === "users" ? "Preparando usuários" : route.screen === "governance" ? "Preparando governança" : "Preparando registro";
 
     return (
       <AuthenticatedAppShell
@@ -332,6 +335,8 @@ export default function App() {
             <Reports profile={profile} />
           ) : route.screen === "users" ? (
             <AdminUsers profile={profile} />
+          ) : route.screen === "governance" ? (
+            <AdminGovernance profile={profile} />
           ) : (
             <OcorrenciaNova profile={profile} draftId={route.draftId ?? null} />
           )}

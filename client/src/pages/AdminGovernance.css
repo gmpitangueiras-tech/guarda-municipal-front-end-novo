@@ -1,0 +1,39 @@
+
+
+/* Fase 6 — privacidade, ciclo de vida e revisão de permissões. */
+.governance-lifecycle-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 13px; }
+.governance-lifecycle-metrics > div { display: grid; gap: 5px; padding: 10px; border: 1px solid #e0e8ef; border-radius: 9px; background: #fbfdfe; }
+.governance-lifecycle-metrics span { color: #748a9b; font-size: 9px; }
+.governance-lifecycle-metrics strong { color: #2e5369; font-size: 19px; letter-spacing: -.04em; }
+.governance-lifecycle-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.governance-lifecycle-block { min-width: 0; padding: 13px; border: 1px solid #e0e9ef; border-radius: 11px; background: #fbfdfe; }
+.governance-lifecycle-block h3, .governance-permission-review h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: #3c5e71; font-size: 12px; }
+.governance-lifecycle-block h3 svg, .governance-permission-review h3 svg { color: #4d8994; }
+.governance-muted { margin: 7px 0; color: #81939f; font-size: 9px; line-height: 1.5; }
+.governance-policy-list, .governance-export-list { display: grid; gap: 7px; margin-top: 10px; }
+.governance-policy-list article, .governance-export-list article { display: grid; gap: 3px; padding: 9px; border: 1px solid #e5edf1; border-radius: 8px; background: #fff; }
+.governance-policy-list strong, .governance-export-list strong { color: #456477; font-size: 10px; }
+.governance-policy-list span, .governance-export-list span { color: #5f7888; font-size: 9px; }
+.governance-policy-list small, .governance-export-list small { color: #8a9ba5; font-size: 8px; line-height: 1.4; }
+.governance-outline-action, .governance-primary-action { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 10px; border-radius: 8px; font-size: 9px; font-weight: 850; }
+.governance-outline-action { color: #47758a; border: 1px solid #cddfe7; background: #fff; }
+.governance-primary-action { color: #fff; border: 1px solid #286b80; background: #286b80; }
+.governance-outline-action:disabled, .governance-primary-action:disabled { cursor: wait; opacity: .55; }
+.governance-preview-result { display: grid; gap: 4px; margin-top: 10px; padding: 9px; border: 1px solid #d7e7dd; border-radius: 8px; background: #f4fbf5; }
+.governance-preview-result strong { color: #397259; font-size: 9px; }
+.governance-preview-result span { color: #6d8978; font-size: 8px; }
+.governance-purge-status { display: flex; align-items: flex-start; gap: 5px; margin: 11px 0 0; color: #8a7145; font-size: 8px; line-height: 1.45; }
+.governance-purge-status svg { flex: none; }
+.governance-governed-form { display: grid; align-content: start; gap: 8px; }
+.governance-governed-form > label, .governance-permission-review > label { display: grid; gap: 4px; color: #6c8290; font-size: 9px; font-weight: 800; }
+.governance-governed-form input, .governance-governed-form textarea, .governance-permission-review input, .governance-permission-review textarea, .governance-permission-review select { width: 100%; min-height: 34px; padding: 7px 8px; color: #365268; border: 1px solid #d6e3ea; border-radius: 8px; outline: none; background: #fff; font: inherit; font-size: 10px; }
+.governance-governed-form textarea, .governance-permission-review textarea { min-height: 57px; resize: vertical; }
+.governance-governed-form input:focus, .governance-governed-form textarea:focus, .governance-permission-review input:focus, .governance-permission-review textarea:focus, .governance-permission-review select:focus { border-color: #6092a8; box-shadow: 0 0 0 3px rgba(73, 133, 153, .12); }
+.governance-governed-form .governance-primary-action { width: fit-content; }
+.governance-permission-review { display: grid; grid-template-columns: minmax(190px, 1fr) 1fr 1fr 1.4fr auto; align-items: end; gap: 9px; margin-top: 10px; padding: 13px; border: 1px solid #d8e6ec; border-radius: 11px; background: linear-gradient(110deg, #f4fafc, #eef7f5); }
+.governance-permission-review > div { align-self: start; }
+.governance-permission-review > div p { margin-bottom: 0; }
+.governance-permission-review .governance-review-reason textarea { min-height: 54px; }
+.governance-permission-review .governance-primary-action { min-height: 34px; }
+@media (max-width: 800px) { .governance-lifecycle-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .governance-permission-review { grid-template-columns: repeat(2, minmax(0, 1fr)); } .governance-permission-review > div { grid-column: 1 / -1; } .governance-review-reason { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .governance-lifecycle-grid { grid-template-columns: 1fr; } .governance-lifecycle-metrics { grid-template-columns: 1fr 1fr; } .governance-permission-review { grid-template-columns: 1fr; } .governance-permission-review > div, .governance-review-reason { grid-column: auto; } .governance-permission-review .governance-primary-action { width: 100%; } }

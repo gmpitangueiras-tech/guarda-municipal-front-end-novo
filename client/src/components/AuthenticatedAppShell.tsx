@@ -7,7 +7,7 @@ import DashboardBottomNav from "@/components/DashboardBottomNav";
 import ProfileAvatar from "@/components/ProfileAvatar";
 import "./OfflineAppShell.css";
 
-type ActivePage = "inicio" | "ocorrencias" | "retificacoes" | "fila-retificacoes" | "abordagens" | "consulta" | "mural" | "relatorios" | "usuarios";
+type ActivePage = "inicio" | "ocorrencias" | "retificacoes" | "fila-retificacoes" | "abordagens" | "consulta" | "mural" | "relatorios" | "usuarios" | "governanca";
 
 type AuthenticatedAppShellProps = {
   profile: PerfilFuncional;
