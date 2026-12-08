@@ -7,6 +7,7 @@ import {
   CircleAlert,
   ClipboardList,
   Clock,
+  KeyRound,
   MapPin,
   RefreshCw,
   Search,
@@ -1111,6 +1112,10 @@ export default function Occurrences({ profile }: { profile: PerfilFuncional }) {
             <h1 id="occurrences-title">Ocorrências</h1>
           </div>
           <div className="occurrences-hero-actions">
+            <a className="occurrences-refresh" href="#/cofre-local" aria-label="Abrir rascunhos neste aparelho">
+              <KeyRound size={16} aria-hidden="true" />
+              <span>Rascunhos neste aparelho</span>
+            </a>
             <button className="occurrences-refresh" type="button" onClick={tentarNovamente} disabled={carregando || atualizando}>
               <RefreshCw size={16} className={atualizando ? "spin" : ""} aria-hidden="true" />
               <span>{atualizando ? "Atualizando…" : "Atualizar"}</span>

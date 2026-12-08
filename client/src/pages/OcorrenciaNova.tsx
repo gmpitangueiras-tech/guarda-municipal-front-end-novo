@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   MapPin,
   PencilLine,
   RefreshCw,
+  Save,
   ShieldCheck,
   Undo2,
   UserRound,
@@ -20,7 +21,10 @@ import {
 } from "lucide-react";
 import type { PerfilFuncional } from "@/lib/auth";
 import { formatCpf, isValidCpfLength } from "@/lib/cpf";
+import { offlineDraftsData, type QuickDraftFormState } from "@/lib/offlineDraftsData";
+import { OfflineVaultError, offlineVault } from "@/lib/offlineVault";
 import OccurrenceAttachments from "@/components/occurrences/OccurrenceAttachments";
+import { classificarAnexo } from "@/lib/attachmentPolicy";
 import type { AnexoRascunho, EnvolvidoNovo, GravidadeSlug, OfficerOption } from "@/lib/ocorrencias";
 import OccurrencePersonEditor from "@/components/occurrences/OccurrencePersonEditor";
 import {
@@ -174,6 +178,16 @@ function normalizarBuscaGm(valor: string): string {
 
 function rotuloDaGravidade(valor: GravidadeSlug | ""): string {
   return GRAVIDADES.find((opcao) => opcao.valor === valor)?.rotulo ?? "";
+}
+
+function mensagemErroRascunho(error: unknown): string {
+  if (error instanceof OfflineVaultError) {
+    if (error.code === "quota_exceeded") return "Não há espaço local suficiente. O rascunho anterior foi preservado e esta alteração não foi salva.";
+    if (error.code === "limit_exceeded") return "O limite local foi atingido. O rascunho anterior foi preservado.";
+    if (error.code === "already_queued") return "Este rascunho já está na fila local e não pode ser alterado.";
+    if (error.code === "locked") return "O cofre foi bloqueado. Desbloqueie-o para salvar neste aparelho.";
+  }
+  return "Não foi possível salvar neste aparelho. O estado local anterior foi preservado.";
 }
 
 function validar(form: Formulario, modo: Exclude<ModoRegistro, null>, assinante: boolean): Erros {
@@ -463,8 +477,9 @@ function EquipeCampos({
   );
 }
 
-export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }) {
+export default function OcorrenciaNova({ profile, draftId: draftIdToResume = null }: { profile: PerfilFuncional; draftId?: string | null }) {
   const assinante = podeAssinarAtendimento(profile.perfil);
+  const vaultEnabled = import.meta.env.VITE_OFFLINE_VAULT_ENABLED === "true";
   const [modo, setModo] = useState<ModoRegistro>(null);
   const [indice, setIndice] = useState(0);
   const [maxima, setMaxima] = useState(0);
@@ -482,6 +497,13 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
   const [registroCriado, setRegistroCriado] = useState<{ id: string; numero: string | null } | null>(null);
   const [anexosEnviados, setAnexosEnviados] = useState<Set<string>>(() => new Set());
   const [errosAnexos, setErrosAnexos] = useState<Record<string, string>>({});
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftQueued, setDraftQueued] = useState(false);
+  const [draftSaveState, setDraftSaveState] = useState<"idle" | "saving" | "saved" | "locked" | "disabled" | "error" | "queued">("idle");
+  const [draftSaveError, setDraftSaveError] = useState<string | null>(null);
+  const [draftQueueNotice, setDraftQueueNotice] = useState<string | null>(null);
+  const draftSaveRef = useRef<Promise<string> | null>(null);
+  const draftIdRef = useRef<string | null>(null);
 
   const etapa = ETAPAS[indice];
   const enderecoDeVolta = useMemo(() => {
@@ -509,6 +531,107 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
     return () => { ativo = false; };
   }, []);
 
+  useEffect(() => {
+    draftIdRef.current = draftId;
+  }, [draftId]);
+
+  useEffect(() => {
+    if (!draftIdToResume) return;
+    if (!vaultEnabled || !offlineVault.isUnlocked(profile.id)) {
+      setDraftSaveState(vaultEnabled ? "locked" : "disabled");
+      setDraftSaveError(vaultEnabled
+        ? "Desbloqueie o cofre deste perfil antes de retomar o rascunho. Nenhum dado foi carregado."
+        : "A persistência local está desativada. Nenhum rascunho foi carregado.");
+      return;
+    }
+    let active = true;
+    setDraftSaveState("saving");
+    void offlineDraftsData.getQuickDraft(profile.id, draftIdToResume).then((record) => {
+      if (!active) return;
+      const restoredAttachments: AnexoRascunho[] = record.files.flatMap((stored) => {
+        const file = new File([stored.blob], stored.name, { type: stored.type });
+        const tipo = classificarAnexo(file);
+        return tipo ? [{ id: stored.id, file, tipo }] : [];
+      });
+      setModo("rapido");
+      setForm({ ...record.payload.form });
+      setEnvolvidos([...record.payload.envolvidos]);
+      setAnexos(restoredAttachments);
+      setIndice(record.payload.step);
+      setMaxima(record.payload.step);
+      setDraftId(record.summary.id);
+      draftIdRef.current = record.summary.id;
+      const queued = record.summary.state === "ready";
+      setDraftQueued(queued);
+      setDraftSaveState(queued ? "queued" : "saved");
+      setDraftSaveError(null);
+      setErroServidor(null);
+    }).catch(() => {
+      if (!active) return;
+      setDraftSaveState("error");
+      setDraftSaveError("Não foi possível abrir este rascunho neste perfil. Os dados locais foram preservados.");
+    });
+    return () => { active = false; };
+  }, [draftIdToResume, profile.id, vaultEnabled]);
+
+  async function salvarRascunhoLocal(): Promise<string> {
+    if (!vaultEnabled) {
+      setDraftSaveState("disabled");
+      throw new Error("feature_disabled");
+    }
+    if (!offlineVault.isUnlocked(profile.id)) {
+      setDraftSaveState("locked");
+      throw new Error("vault_locked");
+    }
+    setDraftSaveState("saving");
+    const formSnapshot = { ...form } as QuickDraftFormState;
+    const fileSnapshot = anexos.map((anexo) => ({ name: anexo.file.name, type: anexo.file.type, blob: anexo.file }));
+    const previousSave = draftSaveRef.current;
+    const pending = (previousSave ? previousSave.catch(() => "") : Promise.resolve("")).then(() => offlineDraftsData.saveQuickDraft({
+      ownerProfileId: profile.id,
+      id: draftIdRef.current ?? undefined,
+      form: formSnapshot,
+      step: indice,
+      files: fileSnapshot,
+    }));
+    draftSaveRef.current = pending;
+    try {
+      const savedId = await pending;
+      draftIdRef.current = savedId;
+      setDraftId(savedId);
+      setDraftSaveState("saved");
+      return savedId;
+    } catch (error) {
+      setDraftSaveState("error");
+      setDraftSaveError(mensagemErroRascunho(error));
+      throw error;
+    } finally {
+      if (draftSaveRef.current === pending) draftSaveRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    if (modo !== "rapido" || registroCriado || draftQueued) return;
+    if (!vaultEnabled) {
+      setDraftSaveState("disabled");
+      return;
+    }
+    if (!offlineVault.isUnlocked(profile.id)) {
+      setDraftSaveState("locked");
+      return;
+    }
+    let ativo = true;
+    const timer = window.setTimeout(() => {
+      void salvarRascunhoLocal().catch(() => {
+        if (ativo) setDraftSaveState("error");
+      });
+    }, 650);
+    return () => {
+      ativo = false;
+      window.clearTimeout(timer);
+    };
+  }, [modo, indice, form, anexos, profile.id, vaultEnabled, draftQueued, registroCriado]);
+
   function alterar<K extends keyof Formulario>(campo: K, valor: Formulario[K]) {
     setForm((atual) => ({ ...atual, [campo]: valor }));
     setErros((atual) => {
@@ -531,7 +654,9 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
   }
 
   function selecionarModo(novoModo: Exclude<ModoRegistro, null>) {
-    if (modo && modo !== novoModo && conteudoPreenchido() && !window.confirm("Trocar o modo e descartar os dados digitados nesta tela?")) return;
+    if (modo && modo !== novoModo && conteudoPreenchido() && !window.confirm(draftId
+      ? "O rascunho já salvo continuará no cofre local. Trocar o modo limpa apenas os campos desta tela. Deseja continuar?"
+      : "Trocar o modo e descartar os dados digitados nesta tela?")) return;
     setModo(novoModo);
     setForm(novoFormulario(profile, novoModo === "rapido" ? ORIGEM_RAPIDA : ""));
     setEnvolvidos([]);
@@ -543,16 +668,62 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
     setRegistroCriado(null);
     setAnexosEnviados(new Set());
     setErrosAnexos({});
+    setDraftId(null);
+    draftIdRef.current = null;
+    setDraftQueued(false);
+    setDraftSaveState("idle");
+    setDraftSaveError(null);
+    setDraftQueueNotice(null);
   }
 
   function voltarAosModos() {
-    if (conteudoPreenchido() && !registroCriado && !window.confirm("Voltar à escolha do modo e descartar o que ainda não foi registrado?")) return;
+    if (conteudoPreenchido() && !registroCriado && !window.confirm(draftId
+      ? "O rascunho salvo continuará disponível no cofre local. Voltar agora limpa apenas a tela atual. Deseja continuar?"
+      : "Voltar à escolha do modo e descartar o que ainda não foi registrado?")) return;
     if (registroCriado) return;
     setModo(null);
     setIndice(0);
     setMaxima(0);
     setErros({});
     setErroServidor(null);
+  }
+
+  function cancelarEditor() {
+    if (!registroCriado && conteudoPreenchido()) {
+      const mensagem = draftId
+        ? "O rascunho salvo continuará no cofre local. Sair agora descarta apenas o estado ainda não salvo nesta tela. Deseja continuar?"
+        : "Este formulário ainda não tem rascunho salvo. Sair agora descartará o conteúdo que existe apenas nesta tela. Deseja continuar?";
+      if (!window.confirm(mensagem)) return;
+    }
+    window.location.hash = enderecoDeVolta;
+  }
+
+  async function enfileirarRascunhoLocal() {
+    if (modo !== "rapido" || !vaultEnabled || !offlineVault.isUnlocked(profile.id) || draftQueued) return;
+    const errosAtuais = validar(form, "rapido", assinante);
+    const ativos = new Set(oficiais.map((oficial) => oficial.id));
+    if (assinante) ativos.add(profile.id);
+    if (form.responsavelId && !ativos.has(form.responsavelId)) errosAtuais.responsavelId = "Confirme novamente o GM responsável antes de colocar o rascunho na fila local.";
+    if (form.apoioId && !ativos.has(form.apoioId)) errosAtuais.apoioId = "Confirme novamente o GM de apoio antes de colocar o rascunho na fila local.";
+    setErros(errosAtuais);
+    if (Object.keys(errosAtuais).length) {
+      setErroServidor("Confira os campos obrigatórios e a equipe ativa antes de preparar a fila local.");
+      return;
+    }
+    setEnviando(true);
+    setErroServidor(null);
+    try {
+      const id = await salvarRascunhoLocal();
+      await offlineDraftsData.enqueueQuickDraft(profile.id, id, montarDados(form, "rapido"));
+      setDraftQueued(true);
+      setDraftSaveState("queued");
+      setDraftSaveError(null);
+      setDraftQueueNotice("Rascunho colocado na fila cifrada deste aparelho. Nada foi enviado ou confirmado pelo servidor.");
+    } catch (error) {
+      setDraftSaveError(mensagemErroRascunho(error));
+    } finally {
+      setEnviando(false);
+    }
   }
 
   function irPara(proximo: number) {
@@ -723,7 +894,7 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
   }
 
   const quick = modo === "rapido";
-  const desabilitado = enviando || Boolean(registroCriado);
+  const desabilitado = enviando || Boolean(registroCriado) || draftQueued;
   const listaRevisao = linhasRevisao();
 
   return (
@@ -744,6 +915,25 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
 
         {quick ? (
           <div className="occurrence-new-card occurrence-quick-card">
+            {vaultEnabled ? (
+              <div className="occurrence-new-live is-info" role="status">
+                <LockKeyhole size={15} aria-hidden="true" />
+                <span>
+                  {draftSaveState === "saving" ? "Salvando uma cópia cifrada neste aparelho…"
+                    : draftSaveState === "saved" ? "Rascunho salvo neste aparelho."
+                    : draftSaveState === "queued" ? "Na fila local; ainda não enviado nem confirmado pelo servidor."
+                    : draftSaveState === "error" ? (draftSaveError ?? "Não foi possível salvar neste aparelho.")
+                    : draftSaveState === "locked" ? "Desbloqueie o cofre local nesta sessão para salvar neste aparelho."
+                    : "O salvamento automático usa o cofre cifrado quando ele está desbloqueado."}
+                </span>
+              </div>
+            ) : (
+              <div className="occurrence-new-live is-info" role="note">
+                <LockKeyhole size={15} aria-hidden="true" />
+                <span>Persistência neste aparelho desativada. Nenhum dado pessoal deste formulário será gravado localmente.</span>
+              </div>
+            )}
+            {draftQueueNotice ? <p className="occurrence-saved-status" role="status"><CheckCircle2 size={17} aria-hidden="true" />{draftQueueNotice}</p> : null}
             <section className="occurrence-new-step" aria-labelledby="quick-fact-title">
               <h2 id="quick-fact-title">Dados do fato</h2>
               <div className="occurrence-new-grid">
@@ -784,7 +974,7 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
               anexos={anexos}
               onAdicionar={(novos) => setAnexos((atuais) => [...atuais, ...novos])}
               onRemover={(id) => setAnexos((atuais) => atuais.filter((anexo) => anexo.id !== id))}
-              bloqueado={Boolean(registroCriado)}
+              bloqueado={Boolean(registroCriado) || draftQueued}
               enviadoIds={anexosEnviados}
               erroPorId={errosAnexos}
             />
@@ -793,10 +983,28 @@ export default function OcorrenciaNova({ profile }: { profile: PerfilFuncional }
             {erroServidor ? <div className={`occurrences-error${registroCriado ? " is-upload-error" : ""}`} role="alert"><CircleAlert size={17} aria-hidden="true" /><span>{erroServidor}</span></div> : null}
 
             <div className="occurrence-new-actions">
-              <a className="occurrences-clear-button" href={enderecoDeVolta}><ArrowLeft size={15} aria-hidden="true" /> Cancelar</a>
-              <button type="button" className="occurrences-apply-button" onClick={() => void registrar()} disabled={enviando || !online}>
+              <button className="occurrences-clear-button" type="button" onClick={cancelarEditor}><ArrowLeft size={15} aria-hidden="true" /> Cancelar</button>
+              {quick ? (
+                <>
+                  <button
+                    type="button"
+                    className="occurrences-clear-button"
+                    onClick={() => void salvarRascunhoLocal().catch((error) => setDraftSaveError(mensagemErroRascunho(error)))}
+                    disabled={!vaultEnabled || !offlineVault.isUnlocked(profile.id) || enviando || draftQueued || Boolean(registroCriado)}
+                    title={!vaultEnabled ? "Persistência local desativada" : !offlineVault.isUnlocked(profile.id) ? "Desbloqueie o cofre local para salvar" : "Salvar snapshot cifrado no aparelho"}
+                  >
+                    <Save size={15} aria-hidden="true" /> Salvar rascunho
+                  </button>
+                  {vaultEnabled && offlineVault.isUnlocked(profile.id) && !draftQueued && !registroCriado ? (
+                    <button type="button" className="occurrences-clear-button" onClick={() => void enfileirarRascunhoLocal()} disabled={enviando}>
+                      <FilePlus2 size={15} aria-hidden="true" /> Preparar fila local
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              <button type="button" className="occurrences-apply-button" onClick={() => void registrar()} disabled={enviando || !online || draftQueued}>
                 {enviando ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : registroCriado ? <RefreshCw size={15} aria-hidden="true" /> : <FilePlus2 size={15} aria-hidden="true" />}
-                <span>{enviando ? (registroCriado ? "Enviando anexos…" : "Registrando no servidor…") : registroCriado ? "Tentar anexos pendentes" : "Registrar BO Rápido"}</span>
+                <span>{draftQueued ? "Na fila local · não enviado" : enviando ? (registroCriado ? "Enviando anexos…" : "Registrando no servidor…") : registroCriado ? "Tentar anexos pendentes" : "Registrar BO Rápido"}</span>
               </button>
             </div>
           </div>

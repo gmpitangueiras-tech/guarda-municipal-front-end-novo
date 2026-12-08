@@ -816,6 +816,7 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
         const projected = accountRows.reduce((sum, item) => sum + (item.usageBytes || 0), 0) + row.payloadBytes;
         if (projected > maxVaultBytes) { failure = new OfflineVaultError("quota_exceeded"); tx.abort(); return; }
         outbox.add(row);
+        drafts.put({ ...storedDraft, state: "ready", updatedAt: row.createdAt });
         accounts.put({ ...account, usageBytes: account.usageBytes + row.payloadBytes });
       };
       requests.forEach((request, index) => {

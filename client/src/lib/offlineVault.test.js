@@ -238,3 +238,39 @@ test("exclusão exige confirmação explícita e remoção confirmada apaga some
     assert.equal(await vault.accountCount(), 0);
   });
 });
+
+test("enfileirar marca o draft como ready atomicamente e congela o snapshot cifrado", async () => {
+  await withVault(async (vault, name) => {
+    await vault.createVault({ id: PROFILE_A, displayName: "Perfil A" }, SECRET_A);
+    const draftId = await vault.saveDraft({
+      ownerProfileId: PROFILE_A,
+      mode: "bo_rapido",
+      payload: { schemaVersion: 1, relato: "conteúdo sintético" },
+    });
+
+    const outboxId = await vault.enqueueDraft(PROFILE_A, draftId);
+    const [summary] = await vault.listDrafts(PROFILE_A);
+    assert.equal(summary.state, "ready");
+    assert.ok(summary.updatedAt);
+    assert.equal((await vault.listOutbox(PROFILE_A))[0].id, outboxId);
+    const db = await openDatabase(name);
+    const outboxRow = await new Promise((resolve, reject) => {
+      const request = db.transaction("outbox", "readonly").objectStore("outbox").get(outboxId);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    assert.equal(JSON.stringify(outboxRow).includes("conteúdo sintético"), false);
+    assert.ok(outboxRow.payloadEnvelope.ciphertext instanceof ArrayBuffer);
+    assert.deepEqual(await vault.getOutboxPayload(PROFILE_A, outboxId), {
+      draftId,
+      mode: "bo_rapido",
+      payload: { schemaVersion: 1, relato: "conteúdo sintético" },
+      fileIds: [],
+    });
+    await assert.rejects(
+      vault.saveDraft({ ownerProfileId: PROFILE_A, id: draftId, mode: "bo_rapido", payload: { relato: "alterado" } }),
+      hasCode("already_queued"),
+    );
+  });
+});

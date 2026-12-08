@@ -58,6 +58,18 @@
 .offline-vault-danger-zone strong { color: #805149; font-size: 11px; }
 .offline-vault-danger-zone span { color: #9a776f; font-size: 10px; line-height: 1.4; }
 .offline-vault-danger-zone button { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-height: 35px; padding: 8px 10px; color: #985448; border: 1px solid #e6c8c2; border-radius: 9px; background: #fff; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
+.offline-vault-draft-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex: 0 0 auto; }
+.offline-vault-draft-actions .offline-vault-secondary { min-height: 34px; padding: 7px 9px; font-size: 10px; }
+.offline-vault-draft-actions .offline-vault-secondary:disabled { cursor: not-allowed; opacity: .62; }
+.offline-quick-draft-editor { display: grid; gap: 14px; margin-bottom: 14px; }
+.offline-quick-draft-editor .offline-vault-local-only { margin: 0; }
+.offline-vault-team-lock { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; color: #6b7d8b; border: 1px solid #e0e8ed; border-radius: 10px; background: #f8fbfc; font-size: 10px; line-height: 1.5; }
+.offline-vault-team-lock svg { flex: 0 0 auto; }
+.offline-vault-editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; border-top: 1px solid #e8eef2; }
+.offline-vault-editor-footer .offline-vault-primary { margin-top: 0; }
+.offline-vault-save-state { margin: 0; color: #52745d; font-size: 11px; font-weight: 750; }
+.offline-vault-save-state.is-saving { color: #60798d; }
+.offline-vault-save-state.is-error { color: #9b5147; }
 .offline-vault-security-note { display: flex; align-items: flex-start; gap: 7px; margin: 16px 3px 0; color: #7e8e9a; font-size: 10px; line-height: 1.5; }
 .offline-vault-security-note svg { flex: 0 0 auto; color: #6686a0; }
 .offline-vault-signin-needed { display: grid; gap: 12px; margin-top: 13px; }
@@ -74,6 +86,9 @@
   .offline-vault-mark { width: 50px; height: 50px; flex: 0 0 auto; border-radius: 17px 17px 17px 6px; }
   .offline-vault-danger-zone { align-items: flex-start; flex-direction: column; }
   .offline-vault-danger-zone button { align-self: stretch; justify-content: center; }
+  .offline-vault-draft-actions { align-items: stretch; flex-direction: column; }
+  .offline-vault-editor-footer { align-items: flex-start; flex-direction: column; }
+  .offline-vault-editor-footer .offline-vault-primary { align-self: stretch; }
 }
 @media (max-width: 480px) {
   .offline-vault-page { padding: 15px 12px 36px; }

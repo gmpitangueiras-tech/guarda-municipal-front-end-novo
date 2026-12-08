@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
     "build": "vite build",
     "test:vault": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/offlineVault.test.js",
+    "test:offline-drafts": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/offlineDraftsData.test.js",
     "test:reports": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/reportsSchema.test.js",
     "test:theme": "node --test client/src/lib/brandTheme.test.js",
     "test:retifications": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/occurrenceRetificationsDomain.test.js client/src/lib/occurrenceRetificationsData.test.js client/src/lib/occurrenceRetificationsJourney.test.js",

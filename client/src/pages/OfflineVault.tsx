@@ -11,10 +11,13 @@ import {
   type VaultProfile,
   type VaultUsage,
 } from "@/lib/offlineVault";
+import { offlineDraftsData, type QuickDraftRecord } from "@/lib/offlineDraftsData";
+import OfflineQuickDraftEditor from "@/pages/OfflineQuickDraftEditor";
 
 type OfflineVaultPageProps = {
   onlineProfile: PerfilFuncional | null;
   onBack: () => void;
+  onResumeOnlineDraft: (draftId: string) => void;
 };
 
 const VAULT_ENABLED = import.meta.env.VITE_OFFLINE_VAULT_ENABLED === "true";
@@ -53,7 +56,7 @@ function modeLabel(mode: DraftSummary["mode"]): string {
   return mode === "bo_rapido" ? "BO Rápido" : "BO Completo";
 }
 
-export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVaultPageProps) {
+export default function OfflineVaultPage({ onlineProfile, onBack, onResumeOnlineDraft }: OfflineVaultPageProps) {
   const [accounts, setAccounts] = useState(0);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [unlockSecret, setUnlockSecret] = useState("");
@@ -65,6 +68,7 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
   const [matches, setMatches] = useState<VaultProfile[]>([]);
   const [activeProfile, setActiveProfile] = useState<VaultProfile | null>(null);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+  const [activeDraft, setActiveDraft] = useState<QuickDraftRecord | null>(null);
   const [usage, setUsage] = useState<VaultUsage | null>(null);
 
   const refreshLocalStatus = useCallback(async () => {
@@ -79,7 +83,7 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
   }, []);
 
   const refreshDrafts = useCallback(async (profileId: string) => {
-    const summaries = await offlineVault.listDrafts(profileId);
+    const summaries = await offlineDraftsData.listQuickDrafts(profileId);
     setDrafts(summaries);
     const storage = await offlineVault.getUsage();
     setUsage(storage);
@@ -87,7 +91,6 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
 
   useEffect(() => {
     void refreshLocalStatus();
-    return () => offlineVault.lock();
   }, [refreshLocalStatus]);
 
   useEffect(() => {
@@ -105,6 +108,7 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
     offlineVault.lock();
     setActiveProfile(null);
     setDrafts([]);
+    setActiveDraft(null);
     setMatches([]);
     setUnlockSecret("");
     setCreateSecret("");
@@ -115,6 +119,7 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
     const handleRemoteLock = () => {
       setActiveProfile(null);
       setDrafts([]);
+      setActiveDraft(null);
       setMatches([]);
       setUnlockSecret("");
       setCreateSecret("");
@@ -214,6 +219,7 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
     setActiveProfile(null);
     setMatches([]);
     setDrafts([]);
+    setActiveDraft(null);
     setUnlockSecret("");
     setCreateSecret("");
     setConfirmation("");
@@ -230,6 +236,7 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
       await offlineVault.deleteVault(activeProfile.id, true);
       setActiveProfile(null);
       setDrafts([]);
+      setActiveDraft(null);
       setMatches([]);
       setNotice("Cofre local excluído. Nenhum dado foi enviado ao servidor.");
       await refreshLocalStatus();
@@ -246,8 +253,21 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
     if (!confirmed) return;
     try {
       await offlineVault.deleteDraft(activeProfile.id, draft.id, true);
+      if (activeDraft?.summary.id === draft.id) setActiveDraft(null);
       await refreshDrafts(activeProfile.id);
       setNotice("Rascunho e anexos removidos explicitamente deste dispositivo.");
+    } catch (caught) {
+      setError(errorMessage(caught));
+    }
+  }
+
+  async function handleResumeDraft(draft: DraftSummary) {
+    if (!activeProfile || draft.state === "ready") return;
+    setError(null);
+    setNotice(null);
+    try {
+      const record = await offlineDraftsData.getQuickDraft(activeProfile.id, draft.id);
+      setActiveDraft(record);
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -302,6 +322,14 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
                   <p>Este nome foi descriptografado apenas para identificação local. A sessão offline não habilita gravações no Supabase.</p>
                 </section>
 
+                {activeDraft ? (
+                  <OfflineQuickDraftEditor
+                    ownerProfileId={activeProfile.id}
+                    record={activeDraft}
+                    onBack={() => setActiveDraft(null)}
+                    onSaved={() => { void refreshDrafts(activeProfile.id); }}
+                  />
+                ) : (
                 <section className="offline-vault-card" aria-labelledby="vault-drafts-title">
                   <div className="offline-vault-section-heading">
                     <div><p className="offline-vault-eyebrow">Somente neste dispositivo</p><h2 id="vault-drafts-title">Rascunhos</h2></div>
@@ -313,12 +341,22 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
                         <li key={draft.id}>
                           <div>
                             <strong>{modeLabel(draft.mode)}</strong>
-                            <span>{draft.state === "editing" ? "Em edição" : "Pronto para fila local"} · {draft.attachmentCount} anexo(s)</span>
+                            <span>{draft.state === "editing" ? "Em edição" : "Na fila local · ainda não enviado"} · {draft.attachmentCount} anexo(s)</span>
                             <small>Atualizado em {formatDate(draft.updatedAt)}</small>
                           </div>
-                          <button className="offline-vault-delete" type="button" onClick={() => void handleDeleteDraft(draft)} aria-label={`Excluir ${modeLabel(draft.mode)} atualizado em ${formatDate(draft.updatedAt)}`}>
-                            <Trash2 size={16} aria-hidden="true" />
-                          </button>
+                          <div className="offline-vault-draft-actions">
+                            <button className="offline-vault-secondary" type="button" disabled={draft.mode !== "bo_rapido" || draft.state === "ready"} onClick={() => void handleResumeDraft(draft)}>
+                              {draft.state === "ready" ? "Na fila local" : "Editor local"}
+                            </button>
+                            {draft.mode === "bo_rapido" && draft.state === "editing" && isOnline && onlineProfile?.id === activeProfile.id ? (
+                              <button className="offline-vault-primary" type="button" onClick={() => onResumeOnlineDraft(draft.id)}>
+                                Retomar no BO Rápido
+                              </button>
+                            ) : null}
+                            <button className="offline-vault-delete" type="button" onClick={() => void handleDeleteDraft(draft)} aria-label={`Excluir ${modeLabel(draft.mode)} atualizado em ${formatDate(draft.updatedAt)}`}>
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -327,6 +365,7 @@ export default function OfflineVaultPage({ onlineProfile, onBack }: OfflineVault
                   )}
                   <p className="offline-vault-note">A exclusão nunca é automática. Confira a idade e a cota antes de remover conteúdo não sincronizado.</p>
                 </section>
+                )}
 
                 <section className="offline-vault-danger-zone" aria-label="Ações irreversíveis">
                   <div><strong>Excluir cofre deste dispositivo</strong><span>Apaga definitivamente todos os rascunhos e anexos locais deste perfil.</span></div>

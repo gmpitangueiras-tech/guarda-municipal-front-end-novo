@@ -41,7 +41,9 @@ type ProfileSeed = {
   cpf?: string | null;
 };
 
-type Route = { screen: Screen; tokenHash: string | null };
+type Route = { screen: Screen; tokenHash: string | null; draftId?: string | null };
+
+const LOCAL_DRAFT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Occurrences = lazy(() => import("./pages/Occurrences"));
@@ -62,7 +64,14 @@ function readRoute(): Route {
   if (path.startsWith("/primeiro-acesso")) return { screen: "first-access", tokenHash: null };
   if (path.startsWith("/cofre-local")) return { screen: "offline-vault", tokenHash: null };
   // A rota de registro vem antes: /ocorrencias/nova não é detalhe de ocorrência.
-  if (path.startsWith("/ocorrencias/nova")) return { screen: "occurrence-new", tokenHash: null };
+  if (path.startsWith("/ocorrencias/nova")) {
+    const draftCandidate = params.get("rascunho");
+    return {
+      screen: "occurrence-new",
+      tokenHash: null,
+      draftId: draftCandidate && LOCAL_DRAFT_ID_PATTERN.test(draftCandidate) ? draftCandidate : null,
+    };
+  }
   if (path.startsWith("/abordagens/nova")) return { screen: "approach-new", tokenHash: null };
   if (path === "mural" || path.startsWith("/mural")) return { screen: "mural", tokenHash: null };
   if (path.startsWith("/relatorios")) return { screen: "reports", tokenHash: null };
@@ -85,6 +94,12 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const muralBadgeRevision = useRef(0);
+  const activeProfileId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (activeProfileId.current !== null && activeProfileId.current !== profile?.id) offlineVault.lock();
+    activeProfileId.current = profile?.id ?? null;
+  }, [profile?.id]);
 
   const handleMuralUnreadCountChange = useCallback((count: number) => {
     muralBadgeRevision.current += 1;
@@ -110,12 +125,13 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const startingScreen = readRoute().screen;
+    const startingRoute = readRoute();
+    const startingScreen = startingRoute.screen;
     const onHashChange = () => setRoute(readRoute());
     window.addEventListener("hashchange", onHashChange);
 
     const subscription = supabase?.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") offlineVault.lock();
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") offlineVault.lock();
       if (event === "PASSWORD_RECOVERY") {
         setRoute({ screen: "reset-password", tokenHash: null });
       }
@@ -142,6 +158,7 @@ export default function App() {
               screen:
                 startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" ? startingScreen : "dashboard",
               tokenHash: null,
+              draftId: startingRoute.draftId,
             });
             if (!protectedScreen) {
               window.history.replaceState(null, "", `${window.location.pathname}#/inicio`);
@@ -170,9 +187,12 @@ export default function App() {
   }, []);
 
   function goTo(screen: Screen, hash = "") {
-    if (hash) window.location.hash = hash;
+    if (hash) {
+      window.location.hash = hash;
+      setRoute(readRoute());
+    }
     else if (window.location.hash) window.location.hash = "";
-    setRoute({ screen, tokenHash: null });
+    if (!hash) setRoute({ screen, tokenHash: null });
   }
 
   async function handleSignOut() {
@@ -213,7 +233,7 @@ export default function App() {
   }
 
   if (route.screen === "offline-vault") {
-    return <OfflineVaultPage onlineProfile={profile} onBack={() => profile ? goTo("dashboard", "#/inicio") : goTo("login")} />;
+    return <OfflineVaultPage onlineProfile={profile} onBack={() => profile ? goTo("dashboard", "#/inicio") : goTo("login")} onResumeOnlineDraft={(id) => goTo("occurrence-new", `#/ocorrencias/nova?rascunho=${encodeURIComponent(id)}`)} />;
   }
 
   if (route.screen === "reset-request") {
@@ -276,7 +296,7 @@ export default function App() {
           ) : route.screen === "users" ? (
             <AdminUsers profile={profile} />
           ) : (
-            <OcorrenciaNova profile={profile} />
+            <OcorrenciaNova profile={profile} draftId={route.draftId ?? null} />
           )}
         </Suspense>
       </AuthenticatedAppShell>
