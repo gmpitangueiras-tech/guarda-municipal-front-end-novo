@@ -79,6 +79,16 @@ export default function ApproachJourney({ profile, context }: { profile: PerfilF
   const [supportId, setSupportId] = useState("");
   const searcher = useRef(createApproachIdentitySearch({ delayMs: 300, execute: (value, signal) => searchIdentity(value, 8).then((result) => { if (signal.aborted) return []; return result.filter((item) => item.context === context); }) }));
 
+  useEffect(() => {
+    searcher.current.cancel();
+    searcher.current = createApproachIdentitySearch({ delayMs: 300, execute: (value, signal) => searchIdentity(value, 8).then((result) => { if (signal.aborted) return []; return result.filter((item) => item.context === context); }) });
+    setQuery("");
+    setSuggestions([]);
+    setSuggestion(null);
+    setHistory(null);
+    setPhase("search");
+    setError(null);
+  }, [context]);
   useEffect(() => () => searcher.current.cancel(), []);
   useEffect(() => { void loadOfficerOptions().then(setOfficers).catch(() => setOfficers([])); }, []);
   useEffect(() => {
