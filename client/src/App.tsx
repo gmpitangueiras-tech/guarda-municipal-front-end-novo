@@ -13,6 +13,7 @@ import brasaoGuarda from "./assets/brasao-guarda-pitangueiras.png";
 import AuthenticatedAppShell from "@/components/AuthenticatedAppShell";
 const Approaches = lazy(() => import("./pages/Approaches"));
 const ApproachNew = lazy(() => import("./pages/ApproachNew"));
+const ApproachJourney = lazy(() => import("./pages/ApproachJourney"));
 const Consulta = lazy(() => import("./pages/Consulta"));
 const Mural = lazy(() => import("./pages/Mural"));
 const Reports = lazy(() => import("./pages/Reports"));
@@ -326,7 +327,7 @@ export default function App() {
           ) : route.screen === "approaches" ? (
             <Approaches profile={profile} />
           ) : route.screen === "approach-new" ? (
-            <ApproachNew profile={profile} />
+            <ApproachJourney profile={profile} />
           ) : route.screen === "mural" ? (
             <Mural profile={profile} onUnreadCountChange={handleMuralUnreadCountChange} />
           ) : route.screen === "consulta" ? (
