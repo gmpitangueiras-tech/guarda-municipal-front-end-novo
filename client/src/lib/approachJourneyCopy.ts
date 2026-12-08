@@ -1,15 +1,19 @@
 import type { ApproachHistorySummary, JourneyContext } from "./approachJourneyContracts.ts";
 
-export function identityQuestion(): string {
-  return "Quem ou o que você está abordando?";
+export function identityQuestion(context: JourneyContext): string {
+  return context === "pessoa" ? "Quem você está abordando?" : "Qual veículo você está abordando?";
 }
 
-export function identityPlaceholder(): string {
-  return "Digite nome, CPF, RG ou placa";
+export function identityPlaceholder(context: JourneyContext): string {
+  return context === "pessoa" ? "Digite nome, CPF ou RG" : "Digite a placa do veículo";
 }
 
-export function minimumQueryHint(): string {
-  return "Digite pelo menos 3 caracteres para começar.";
+export function minimumQueryHint(context: JourneyContext): string {
+  return context === "pessoa" ? "Digite pelo menos 3 caracteres do nome, CPF ou RG." : "Digite pelo menos 3 caracteres da placa.";
+}
+
+export function searchEmptyText(context: JourneyContext): string {
+  return context === "pessoa" ? "Não encontramos uma correspondência ainda. Tente outro nome, CPF ou RG." : "Não encontramos uma correspondência ainda. Tente outra placa.";
 }
 
 export function confirmationQuestion(context: JourneyContext): string {
@@ -25,7 +29,7 @@ export function historyActionDescription(context: JourneyContext): string {
 }
 
 export function newApproachQuestion(context: JourneyContext): string {
-  return context === "pessoa" ? "Você deseja iniciar uma nova abordagem desta pessoa?" : "Você deseja iniciar uma nova abordagem deste veículo?";
+  return context === "pessoa" ? "Iniciar nova abordagem desta pessoa" : "Iniciar nova abordagem deste veículo";
 }
 
 export function noHistoryText(context: JourneyContext): string {

@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { historyActionLabel, historySummaryText, questionForField } from "./approachJourneyCopy.ts";
+import { historyActionLabel, historySummaryText, identityPlaceholder, identityQuestion, newApproachQuestion, questionForField, searchEmptyText } from "./approachJourneyCopy.ts";
 import { createApproachIdentitySearch } from "./approachJourneySearch.ts";
 import { allowedDraftFields } from "./approachJourneyApi.ts";
 import { createApproachDraftAutosave } from "./approachDraft.ts";
 
 test("cópia da Fase 2 mantém contexto explícito e perguntas por campo", () => {
   assert.equal(historyActionLabel(), "Puxar a capivara completa");
+  assert.equal(identityQuestion("pessoa"), "Quem você está abordando?");
+  assert.equal(identityQuestion("veiculo"), "Qual veículo você está abordando?");
+  assert.equal(identityPlaceholder("pessoa"), "Digite nome, CPF ou RG");
+  assert.equal(identityPlaceholder("veiculo"), "Digite a placa do veículo");
+  assert.equal(searchEmptyText("pessoa"), "Não encontramos uma correspondência ainda. Tente outro nome, CPF ou RG.");
+  assert.equal(searchEmptyText("veiculo"), "Não encontramos uma correspondência ainda. Tente outra placa.");
+  assert.equal(newApproachQuestion("pessoa"), "Iniciar nova abordagem desta pessoa");
+  assert.equal(newApproachQuestion("veiculo"), "Iniciar nova abordagem deste veículo");
   assert.equal(questionForField("pessoa", "motivo"), "Qual é o motivo da abordagem?");
   assert.equal(questionForField("veiculo", "placa"), "Qual é a placa do veículo?");
   assert.equal(historySummaryText("veiculo", { totals: { abordagens: 2, ocorrencias: 0 } }), "Encontramos 2 abordagens anteriores para este veículo.");

@@ -4,12 +4,27 @@ import type { PerfilFuncional } from "@/lib/auth";
 import ApproachGuidedForm from "@/components/approaches/ApproachGuidedForm";
 import { createApproachIdentitySearch } from "@/lib/approachJourneySearch";
 import { createDraft, loadHistory, searchIdentity } from "@/lib/approachJourneyApi";
-import { confirmationQuestion, historyActionDescription, historyActionLabel, historySummaryText, identityPlaceholder, identityQuestion, minimumQueryHint, newApproachQuestion, noHistoryText } from "@/lib/approachJourneyCopy";
+import { confirmationQuestion, historyActionDescription, historyActionLabel, historySummaryText, identityPlaceholder, identityQuestion, minimumQueryHint, newApproachQuestion, noHistoryText, searchEmptyText } from "@/lib/approachJourneyCopy";
 import type { ApproachHistorySummary, HistoryItem, IdentitySuggestion, JourneyContext } from "@/lib/approachJourneyContracts";
 
 const idempotencyKey = () => typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-approach`;
 const date = (value: string | null) => value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "Data não informada";
 const contextLabel = (context: JourneyContext) => context === "pessoa" ? "Pessoa" : "Veículo";
+
+function identityPayload(identity: IdentitySuggestion): Record<string, unknown> {
+  return identity.context === "pessoa"
+    ? { nome: identity.nome, cpf: identity.cpf, rg: identity.rg }
+    : { placa: identity.placa, marca_modelo: identity.marcaModelo, cor: identity.cor, condutor_nome: identity.condutorNome };
+}
+
+function newIdentityFromQuery(context: JourneyContext, rawQuery: string): IdentitySuggestion {
+  const query = rawQuery.trim();
+  if (context === "veiculo") return { context, id: `novo-${query}`, placa: query.toUpperCase(), marcaModelo: null, cor: null, condutorNome: null, totalAbordagens: 0, totalOcorrencias: 0 };
+  const digits = query.replace(/\D/g, "");
+  const cpf = digits.length === 11 ? query : null;
+  const rg = !cpf && /^[\d.\-]+$/.test(query) ? query : null;
+  return { context, id: `novo-${query}`, nome: cpf || rg ? "Pessoa não identificada" : query, cpf, rg, dataNascimento: null, totalAbordagens: 0, totalOcorrencias: 0 };
+}
 
 function SuggestionCard({ suggestion, onSelect }: { suggestion: IdentitySuggestion; onSelect: () => void }) {
   const isPerson = suggestion.context === "pessoa";
@@ -44,13 +59,13 @@ function HistoryPanel({ context, summary, onStart, onBack, busy }: { context: Jo
   const [capivaraOpen, setCapivaraOpen] = useState(false);
   const empty = summary.totals.abordagens === 0 && summary.totals.ocorrencias === 0;
   return <section className="journey-panel journey-history-panel" aria-live="polite">
-    <div className="journey-panel-heading"><span className="journey-panel-icon"><History size={21} /></span><div><p className="journey-eyebrow">{contextLabel(context).toUpperCase()} · HISTÓRICO</p><h2>{empty ? noHistoryText(context) : historySummaryText(context, summary)}</h2><p>{empty ? "A decisão é sua: você pode começar um novo atendimento agora." : historyActionDescription(context)}</p></div></div>
+    <div className="journey-panel-heading"><span className="journey-panel-icon"><History size={21} /></span><div><p className="journey-eyebrow">{contextLabel(context).toUpperCase()} · HISTÓRICO</p><h2>{empty ? noHistoryText(context) : historySummaryText(context, summary)}</h2><p>{empty ? "A busca terminou, mas o registro pode começar agora." : historyActionDescription(context)}</p></div></div>
     {empty ? <div className="journey-empty-history"><ShieldCheck size={25} /><strong>Nada anterior por aqui.</strong><span>O sistema não encontrou abordagem nem boletim de ocorrência para esta {context === "pessoa" ? "pessoa" : "veículo"}.</span></div> : <><div className="journey-history-totals"><span><strong>{summary.totals.abordagens}</strong> abordagens</span><span><strong>{summary.totals.ocorrencias}</strong> boletins de ocorrência</span></div><div className="journey-history-list">{summary.items.map((item) => <HistoryItemCard key={`${item.kind}-${item.id}`} item={item} context={context} />)}</div><button type="button" className="journey-capivara-button" onClick={() => setCapivaraOpen((current) => !current)} aria-expanded={capivaraOpen}><History size={16} /> {historyActionLabel()} <small>{capivaraOpen ? "Histórico autorizado aberto" : "Prévia autorizada carregada"}</small></button>{capivaraOpen ? <p className="journey-capivara-note" role="status">Esta é a prévia autorizada disponível agora. Use “Ver detalhes” em cada item para abrir o registro completo sem expor dados fora do acesso permitido.</p> : null}</>}
     <div className="journey-actions"><button type="button" className="journey-secondary-button" onClick={onBack} disabled={busy}><Search size={16} /> Pesquisar novamente</button><button type="button" className="journey-primary-button" onClick={onStart} disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <ArrowRight size={16} />} {newApproachQuestion(context)}</button></div>
   </section>;
 }
 
-export default function ApproachJourney({ profile }: { profile: PerfilFuncional }) {
+export default function ApproachJourney({ profile, context }: { profile: PerfilFuncional; context: JourneyContext }) {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<IdentitySuggestion[]>([]);
   const [suggestion, setSuggestion] = useState<IdentitySuggestion | null>(null);
@@ -59,7 +74,7 @@ export default function ApproachJourney({ profile }: { profile: PerfilFuncional 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
-  const searcher = useRef(createApproachIdentitySearch({ delayMs: 300, execute: (value, signal) => searchIdentity(value, 8).then((result) => { if (signal.aborted) return []; return result; }) }));
+  const searcher = useRef(createApproachIdentitySearch({ delayMs: 300, execute: (value, signal) => searchIdentity(value, 8).then((result) => { if (signal.aborted) return []; return result.filter((item) => item.context === context); }) }));
 
   useEffect(() => () => searcher.current.cancel(), []);
   useEffect(() => {
@@ -79,19 +94,19 @@ export default function ApproachJourney({ profile }: { profile: PerfilFuncional 
     setLoading(true); setError(null);
     try { const next = await loadHistory(suggestion.context, suggestion.id); setHistory(next); setPhase("history"); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível consultar o histórico."); } finally { setLoading(false); }
   }
-  async function startDraft() {
-    if (!suggestion) return;
+  async function startDraftFor(next: IdentitySuggestion) {
     setLoading(true); setError(null);
-    const identity = suggestion.context === "pessoa" ? { nome: suggestion.nome, cpf: suggestion.cpf, rg: suggestion.rg } : { placa: suggestion.placa, marca_modelo: suggestion.marcaModelo, cor: suggestion.cor, condutor_nome: suggestion.condutorNome };
-    try { const result = await createDraft(suggestion.context, identity, idempotencyKey()); setDraftId(result.approachId); setPhase("draft"); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o rascunho."); } finally { setLoading(false); }
+    try { const result = await createDraft(next.context, identityPayload(next), idempotencyKey()); setSuggestion(next); setDraftId(result.approachId); setPhase("draft"); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o rascunho."); } finally { setLoading(false); }
   }
+  function startDraft() { if (suggestion) void startDraftFor(suggestion); }
+  function startDraftFromSearch() { if (query.trim().length >= 3) void startDraftFor(newIdentityFromQuery(context, query)); }
 
   if (phase === "draft" && suggestion && draftId) return <ApproachGuidedForm profile={profile} context={suggestion.context} approachId={draftId} identity={suggestion} onSearchAgain={backToSearch} />;
-  return <main className="journey-page"><header className="journey-hero"><a className="journey-back-link" href="#/abordagens"><ArrowLeft size={16} /> Voltar para abordagens</a><p className="journey-eyebrow journey-eyebrow-light">NOVA ABORDAGEM · UM PASSO DE CADA VEZ</p><h1>{phase === "search" ? "Quem ou o que você está abordando?" : phase === "confirm" ? "Vamos conferir juntos." : phase === "history" ? "Aqui está o que encontramos." : "Rascunho iniciado."}</h1><p>{phase === "search" ? "Comece pelo nome, CPF, RG ou placa. O sistema organiza o resto com você." : phase === "draft" ? `O rascunho ${draftId?.slice(0, 8) ?? ""} foi criado para você não perder o trabalho.` : "A decisão continua sendo sua. O sistema só coloca as informações no lugar."}</p><span className="journey-profile"><ShieldCheck size={14} /> {profile.apelido || profile.nome_completo}</span></header>
+  return <main className="journey-page"><header className="journey-hero"><a className="journey-back-link" href="#/abordagens"><ArrowLeft size={16} /> Voltar para abordagens</a><p className="journey-eyebrow journey-eyebrow-light">NOVA ABORDAGEM · UM PASSO DE CADA VEZ</p><h1>{phase === "search" ? identityQuestion(context) : phase === "confirm" ? "Vamos conferir juntos." : phase === "history" ? "Aqui está o que encontramos." : "Rascunho iniciado."}</h1><p>{phase === "search" ? context === "pessoa" ? "Digite o nome, RG ou CPF. A busca só consulta o histórico; a nova abordagem começa quando você decidir." : "Digite a placa. A busca só consulta o histórico; a nova abordagem começa quando você decidir." : phase === "draft" ? `O rascunho ${draftId?.slice(0, 8) ?? ""} foi criado para você não perder o trabalho.` : "A decisão continua sendo sua. O sistema só coloca as informações no lugar."}</p><span className="journey-profile"><ShieldCheck size={14} /> {profile.apelido || profile.nome_completo}</span></header>
     <section className="journey-content">
-      {phase === "search" ? <section className="journey-panel journey-search-panel"><label className="journey-search-label" htmlFor="journey-query"><span>{identityQuestion()}</span><small>{minimumQueryHint()}</small></label><div className="journey-search-input"><Search size={19} /><input id="journey-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={identityPlaceholder()} autoComplete="off" autoFocus /><button type="button" onClick={() => setQuery("")} disabled={!query} aria-label="Limpar busca"><X size={16} /></button></div>{loading ? <p className="journey-search-status" role="status"><LoaderCircle className="spin" size={15} /> Procurando com cuidado…</p> : null}{error ? <p className="journey-error" role="alert"><CircleAlert size={16} /> {error}</p> : null}{!loading && query.trim().length >= 3 && !suggestions.length && !error ? <p className="journey-search-empty" role="status">Não encontramos uma correspondência ainda. Tente outro nome, documento ou placa.</p> : null}{suggestions.length ? <div className="journey-suggestions" aria-label="Sugestões encontradas">{suggestions.map((item) => <SuggestionCard key={`${item.context}-${item.id}`} suggestion={item} onSelect={() => selectIdentity(item)} />)}</div> : null}</section> : null}
+      {phase === "search" ? <section className="journey-panel journey-search-panel"><label className="journey-search-label" htmlFor="journey-query"><span>{identityQuestion(context)}</span><small>{minimumQueryHint(context)}</small></label><div className="journey-search-input"><Search size={19} /><input id="journey-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={identityPlaceholder(context)} autoComplete="off" autoFocus /><button type="button" onClick={() => setQuery("")} disabled={!query} aria-label="Limpar busca"><X size={16} /></button></div>{loading ? <p className="journey-search-status" role="status"><LoaderCircle className="spin" size={15} /> Procurando com cuidado…</p> : null}{error ? <p className="journey-error" role="alert"><CircleAlert size={16} /> {error}</p> : null}{!loading && query.trim().length >= 3 && !suggestions.length && !error ? <div className="journey-search-empty" role="status"><p>{searchEmptyText(context)}</p><button type="button" className="journey-primary-button" onClick={startDraftFromSearch} disabled={loading}><ArrowRight size={16} /> Iniciar nova abordagem</button></div> : null}{suggestions.length ? <div className="journey-suggestions" aria-label={`Sugestões de ${context === "pessoa" ? "pessoas" : "veículos"}`}>{suggestions.map((item) => <SuggestionCard key={`${item.context}-${item.id}`} suggestion={item} onSelect={() => selectIdentity(item)} />)}</div> : null}</section> : null}
       {phase === "confirm" && suggestion ? <Confirmation suggestion={suggestion} busy={loading} onConfirm={() => void confirmIdentity()} onBack={backToSearch} /> : null}
-      {phase === "history" && suggestion && history ? <HistoryPanel context={suggestion.context} summary={history} busy={loading} onStart={() => void startDraft()} onBack={backToSearch} /> : null}
+      {phase === "history" && suggestion && history ? <HistoryPanel context={suggestion.context} summary={history} busy={loading} onStart={startDraft} onBack={backToSearch} /> : null}
       {phase !== "search" && error ? <p className="journey-error" role="alert"><CircleAlert size={16} /> {error}</p> : null}
     </section>
   </main>;

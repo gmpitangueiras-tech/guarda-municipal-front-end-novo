@@ -11,6 +11,7 @@ import { supabase } from "./lib/supabase";
 import { countUnreadMuralNotices } from "./lib/mural";
 import brasaoGuarda from "./assets/brasao-guarda-pitangueiras.png";
 import AuthenticatedAppShell from "@/components/AuthenticatedAppShell";
+import type { JourneyContext } from "@/lib/approachJourneyContracts";
 const Approaches = lazy(() => import("./pages/Approaches"));
 const ApproachNew = lazy(() => import("./pages/ApproachNew"));
 const ApproachJourney = lazy(() => import("./pages/ApproachJourney"));
@@ -45,7 +46,7 @@ type ProfileSeed = {
   cpf?: string | null;
 };
 
-type Route = { screen: Screen; tokenHash: string | null; draftId?: string | null };
+type Route = { screen: Screen; tokenHash: string | null; draftId?: string | null; approachContext?: JourneyContext };
 
 const LOCAL_DRAFT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -76,7 +77,7 @@ function readRoute(): Route {
       draftId: draftCandidate && LOCAL_DRAFT_ID_PATTERN.test(draftCandidate) ? draftCandidate : null,
     };
   }
-  if (path.startsWith("/abordagens/nova")) return { screen: "approach-new", tokenHash: null };
+  if (path.startsWith("/abordagens/nova")) return { screen: "approach-new", tokenHash: null, approachContext: params.get("tipo") === "veiculos" ? "veiculo" : "pessoa" };
   if (path === "mural" || path.startsWith("/mural")) return { screen: "mural", tokenHash: null };
   if (path.startsWith("/relatorios")) return { screen: "reports", tokenHash: null };
   if (path.startsWith("/governanca")) return { screen: "governance", tokenHash: null };
@@ -327,7 +328,7 @@ export default function App() {
           ) : route.screen === "approaches" ? (
             <Approaches profile={profile} />
           ) : route.screen === "approach-new" ? (
-            <ApproachJourney profile={profile} />
+            <ApproachJourney profile={profile} context={route.approachContext ?? "pessoa"} />
           ) : route.screen === "mural" ? (
             <Mural profile={profile} onUnreadCountChange={handleMuralUnreadCountChange} />
           ) : route.screen === "consulta" ? (
