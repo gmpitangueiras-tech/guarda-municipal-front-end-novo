@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000 --strictPort",
     "build": "vite build",
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/*.test.js scripts/*.test.mjs",
     "test:vault": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/offlineVault.test.js",
     "test:offline-drafts": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/offlineDraftsData.test.js",
     "test:offline-sync": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test client/src/lib/offlineSync.test.js",
