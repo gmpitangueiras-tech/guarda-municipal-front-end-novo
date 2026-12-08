@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { MAX_ANEXO_BYTES, mimetypeAnexo } from "@/lib/attachmentPolicy";
+import { ensurePrivateObject, safePathSegment, sha256File } from "@/lib/privateAttachmentUpload";
 
 /**
  * Camada de dados de ocorrências.
@@ -717,12 +718,6 @@ export type ResultadoUploadAnexos = {
   falhas: Array<{ id: string; mensagem: string }>;
 };
 
-function uuidDeArquivo(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
 function extensaoSegura(nome: string): string {
   const correspondencia = nome.toLowerCase().match(/\.([a-z0-9]{1,8})$/);
   return correspondencia?.[1] ?? "bin";
@@ -759,13 +754,18 @@ export async function enviarAnexosOcorrencia(parametros: {
       continue;
     }
 
-    const caminho = `${parametros.perfilId}/${parametros.ocorrenciaId}/${uuidDeArquivo()}.${extensaoSegura(anexo.file.name)}`;
-    const { error: erroUpload } = await supabase.storage.from("anexos").upload(caminho, anexo.file, {
-      cacheControl: "3600",
-      upsert: false,
-      contentType: mime,
-    });
-    if (erroUpload) {
+    const hashArquivo = await sha256File(anexo.file);
+    const caminho = `${safePathSegment(parametros.perfilId)}/${safePathSegment(parametros.ocorrenciaId)}/${hashArquivo}.${extensaoSegura(anexo.file.name)}`;
+    const { data: existente } = await supabase.from("anexos").select("id,url,hash_arquivo").eq("ocorrencia_id", parametros.ocorrenciaId).eq("hash_arquivo", hashArquivo).is("deleted_at", null).maybeSingle();
+    if (existente) {
+      resultado.enviados.push(anexo.id);
+      continue;
+    }
+
+    let objeto: { uploadedNow: boolean };
+    try {
+      objeto = await ensurePrivateObject(supabase, "anexos", caminho, anexo.file, hashArquivo, mime);
+    } catch {
       resultado.falhas.push({ id: anexo.id, mensagem: "O armazenamento não aceitou o arquivo. Confira a conexão e tente novamente." });
       continue;
     }
@@ -778,13 +778,16 @@ export async function enviarAnexosOcorrencia(parametros: {
       url: caminho,
       url_thumb: null,
       mime_type: mime,
-      metadata: { modo_criacao: parametros.modo, armazenamento: "bucket_privado" },
+      hash_arquivo: hashArquivo,
+      metadata: { modo_criacao: parametros.modo, armazenamento: "bucket_privado", idempotency_v7: true },
       criado_por: parametros.perfilId,
     });
 
     if (erroMetadata) {
-      await supabase.storage.from("anexos").remove([caminho]);
-      resultado.falhas.push({ id: anexo.id, mensagem: "Não foi possível registrar o anexo. O arquivo temporário foi removido; tente novamente." });
+      const { data: confirmado } = await supabase.from("anexos").select("id,url").eq("ocorrencia_id", parametros.ocorrenciaId).eq("hash_arquivo", hashArquivo).is("deleted_at", null).maybeSingle();
+      if (objeto.uploadedNow && confirmado?.url !== caminho) await supabase.storage.from("anexos").remove([caminho]);
+      if (confirmado) resultado.enviados.push(anexo.id);
+      else resultado.falhas.push({ id: anexo.id, mensagem: "Não foi possível registrar o anexo privado." });
       continue;
     }
     resultado.enviados.push(anexo.id);

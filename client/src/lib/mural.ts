@@ -1,5 +1,6 @@
 import { getAuthenticatedProfile } from "@/lib/auth";
 import { isMuralImageMime, prepareMuralImageFile, type MuralImageDraft } from "@/lib/muralMedia";
+import { ensurePrivateObject, safePathSegment, sha256File } from "@/lib/privateAttachmentUpload";
 import { supabase } from "@/lib/supabase";
 
 export const MURAL_CATEGORIES = [
@@ -225,18 +226,6 @@ async function removeNewMuralObject(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function createMuralUuid(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
-    throw new Error("Este navegador não oferece geração segura de identificadores para anexos.");
-  }
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function safeMuralFilename(value: string): string {
@@ -595,24 +584,18 @@ export async function uploadMuralImages(
       if (!isMuralImageMime(file.type) || file.size <= 0 || file.size > MAX_MURAL_IMAGE_BYTES) {
         throw new Error("Use uma imagem JPEG, PNG ou WebP com até 1 MiB após a redução.");
       }
+      const hashArquivo = await sha256File(file);
       const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
-      path = `${profile.id}/mural/${noticeId}/${createMuralUuid()}.${extension}`;
-      const { error: uploadError } = await client.storage.from("anexos").upload(path, file, {
-        cacheControl: "3600",
-        upsert: false,
-        contentType: file.type,
+      path = `${safePathSegment(profile.id)}/mural/${safePathSegment(noticeId)}/${hashArquivo}.${extension}`;
+      const linkedAlready = originalMetadata.some((entry) => {
+        const row = asRecord(entry);
+        return row.url === path || row.path === path;
       });
-      if (uploadError) {
-        const cleanupFailed = !(await removeNewMuralObject(path));
-        if (cleanupFailed) result.orphanedPaths.push(path);
-        result.failures.push({
-          id: draft.id,
-          message: cleanupFailed
-            ? "O Storage recusou a imagem e a limpeza não pôde ser confirmada; verifique o objeto antes de reenviar."
-            : "O Storage recusou a imagem. Verifique seu perfil, o formato, o limite de 1 MiB e tente novamente.",
-        });
+      if (linkedAlready) {
+        result.uploadedIds.push(draft.id);
         continue;
       }
+      await ensurePrivateObject(client, "anexos", path, file, hashArquivo, file.type);
       const attachment: MuralAttachment = {
         nome: safeMuralFilename(file.name),
         url: path,
@@ -620,6 +603,7 @@ export async function uploadMuralImages(
         tipo_arquivo: "image",
         mime_type: file.type,
         tamanho: file.size,
+        hash_arquivo: hashArquivo,
       };
       uploaded.push({ draftId: draft.id, path, attachment });
     } catch (error) {
