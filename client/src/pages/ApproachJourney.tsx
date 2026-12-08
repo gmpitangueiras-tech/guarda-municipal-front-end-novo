@@ -4,6 +4,7 @@ import type { PerfilFuncional } from "@/lib/auth";
 import ApproachGuidedForm from "@/components/approaches/ApproachGuidedForm";
 import { createApproachIdentitySearch } from "@/lib/approachJourneySearch";
 import { createDraft, loadHistory, searchIdentity } from "@/lib/approachJourneyApi";
+import { loadOfficerOptions, type OfficerOption } from "@/lib/ocorrencias";
 import { confirmationQuestion, historyActionDescription, historyActionLabel, historySummaryText, identityPlaceholder, identityQuestion, minimumQueryHint, newApproachQuestion, noHistoryText, searchEmptyText } from "@/lib/approachJourneyCopy";
 import type { ApproachHistorySummary, HistoryItem, IdentitySuggestion, JourneyContext } from "@/lib/approachJourneyContracts";
 
@@ -11,10 +12,10 @@ const idempotencyKey = () => typeof crypto !== "undefined" && typeof crypto.rand
 const date = (value: string | null) => value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "Data não informada";
 const contextLabel = (context: JourneyContext) => context === "pessoa" ? "Pessoa" : "Veículo";
 
-function identityPayload(identity: IdentitySuggestion): Record<string, unknown> {
+function identityPayload(identity: IdentitySuggestion, supportId: string): Record<string, unknown> {
   return identity.context === "pessoa"
-    ? { nome: identity.nome, cpf: identity.cpf, rg: identity.rg }
-    : { placa: identity.placa, marca_modelo: identity.marcaModelo, cor: identity.cor, condutor_nome: identity.condutorNome };
+    ? { nome: identity.nome, cpf: identity.cpf, rg: identity.rg, guarda_apoio_id: supportId }
+    : { placa: identity.placa, marca_modelo: identity.marcaModelo, cor: identity.cor, condutor_nome: identity.condutorNome, guarda_apoio_id: supportId };
 }
 
 function newIdentityFromQuery(context: JourneyContext, rawQuery: string): IdentitySuggestion {
@@ -74,9 +75,12 @@ export default function ApproachJourney({ profile, context }: { profile: PerfilF
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
+  const [officers, setOfficers] = useState<OfficerOption[]>([]);
+  const [supportId, setSupportId] = useState("");
   const searcher = useRef(createApproachIdentitySearch({ delayMs: 300, execute: (value, signal) => searchIdentity(value, 8).then((result) => { if (signal.aborted) return []; return result.filter((item) => item.context === context); }) }));
 
   useEffect(() => () => searcher.current.cancel(), []);
+  useEffect(() => { void loadOfficerOptions().then(setOfficers).catch(() => setOfficers([])); }, []);
   useEffect(() => {
     let active = true;
     setError(null);
@@ -95,8 +99,9 @@ export default function ApproachJourney({ profile, context }: { profile: PerfilF
     try { const next = await loadHistory(suggestion.context, suggestion.id); setHistory(next); setPhase("history"); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível consultar o histórico."); } finally { setLoading(false); }
   }
   async function startDraftFor(next: IdentitySuggestion) {
+    if (!supportId) { setError("Selecione um GM de apoio para registrar a abordagem."); return; }
     setLoading(true); setError(null);
-    try { const result = await createDraft(next.context, identityPayload(next), idempotencyKey()); setSuggestion(next); setDraftId(result.approachId); setPhase("draft"); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o rascunho."); } finally { setLoading(false); }
+    try { const result = await createDraft(next.context, identityPayload(next, supportId), idempotencyKey()); setSuggestion(next); setDraftId(result.approachId); setPhase("draft"); } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível iniciar o rascunho."); } finally { setLoading(false); }
   }
   function startDraft() { if (suggestion) void startDraftFor(suggestion); }
   function startDraftFromSearch() { if (query.trim().length >= 3) void startDraftFor(newIdentityFromQuery(context, query)); }
@@ -104,7 +109,7 @@ export default function ApproachJourney({ profile, context }: { profile: PerfilF
   if (phase === "draft" && suggestion && draftId) return <ApproachGuidedForm profile={profile} context={suggestion.context} approachId={draftId} identity={suggestion} onSearchAgain={backToSearch} />;
   return <main className="journey-page"><header className="journey-hero"><a className="journey-back-link" href="#/abordagens"><ArrowLeft size={16} /> Voltar para abordagens</a><p className="journey-eyebrow journey-eyebrow-light">NOVA ABORDAGEM · UM PASSO DE CADA VEZ</p><h1>{phase === "search" ? identityQuestion(context) : phase === "confirm" ? "Vamos conferir juntos." : phase === "history" ? "Aqui está o que encontramos." : "Rascunho iniciado."}</h1><p>{phase === "search" ? context === "pessoa" ? "Digite o nome, RG ou CPF. A busca só consulta o histórico; a nova abordagem começa quando você decidir." : "Digite a placa. A busca só consulta o histórico; a nova abordagem começa quando você decidir." : phase === "draft" ? `O rascunho ${draftId?.slice(0, 8) ?? ""} foi criado para você não perder o trabalho.` : "A decisão continua sendo sua. O sistema só coloca as informações no lugar."}</p><span className="journey-profile"><ShieldCheck size={14} /> {profile.apelido || profile.nome_completo}</span></header>
     <section className="journey-content">
-      {phase === "search" ? <section className="journey-panel journey-search-panel"><label className="journey-search-label" htmlFor="journey-query"><span>{identityQuestion(context)}</span><small>{minimumQueryHint(context)}</small></label><div className="journey-search-input"><Search size={19} /><input id="journey-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={identityPlaceholder(context)} autoComplete="off" autoFocus /><button type="button" onClick={() => setQuery("")} disabled={!query} aria-label="Limpar busca"><X size={16} /></button></div>{loading ? <p className="journey-search-status" role="status"><LoaderCircle className="spin" size={15} /> Procurando com cuidado…</p> : null}{error ? <p className="journey-error" role="alert"><CircleAlert size={16} /> {error}</p> : null}{!loading && query.trim().length >= 3 && !suggestions.length && !error ? <div className="journey-search-empty" role="status"><p>{searchEmptyText(context)}</p><button type="button" className="journey-primary-button" onClick={startDraftFromSearch} disabled={loading}><ArrowRight size={16} /> Iniciar nova abordagem</button></div> : null}{suggestions.length ? <div className="journey-suggestions" aria-label={`Sugestões de ${context === "pessoa" ? "pessoas" : "veículos"}`}>{suggestions.map((item) => <SuggestionCard key={`${item.context}-${item.id}`} suggestion={item} onSelect={() => selectIdentity(item)} />)}</div> : null}</section> : null}
+      {phase === "search" ? <section className="journey-panel journey-search-panel"><label className="journey-search-label" htmlFor="journey-query"><span>{identityQuestion(context)}</span><small>{minimumQueryHint(context)}</small></label><div className="journey-search-input"><Search size={19} /><input id="journey-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={identityPlaceholder(context)} autoComplete="off" autoFocus /><button type="button" onClick={() => setQuery("")} disabled={!query} aria-label="Limpar busca"><X size={16} /></button></div><label className="journey-support-field" htmlFor="journey-support"><span>Quem vai estar com você?</span><select id="journey-support" value={supportId} onChange={(event) => setSupportId(event.target.value)}><option value="">Selecione um GM de apoio ativo</option>{officers.filter((officer) => officer.id !== profile.id).map((officer) => <option key={officer.id} value={officer.id}>{officer.label}</option>)}</select><small>O apoio precisa ser outro GM ativo e será vinculado ao rascunho.</small></label>{loading ? <p className="journey-search-status" role="status"><LoaderCircle className="spin" size={15} /> Procurando com cuidado…</p> : null}{error ? <p className="journey-error" role="alert"><CircleAlert size={16} /> {error}</p> : null}{!loading && query.trim().length >= 3 && !suggestions.length && !error ? <div className="journey-search-empty" role="status"><p>{searchEmptyText(context)}</p><button type="button" className="journey-primary-button" onClick={startDraftFromSearch} disabled={loading}><ArrowRight size={16} /> Iniciar nova abordagem</button></div> : null}{suggestions.length ? <div className="journey-suggestions" aria-label={`Sugestões de ${context === "pessoa" ? "pessoas" : "veículos"}`}>{suggestions.map((item) => <SuggestionCard key={`${item.context}-${item.id}`} suggestion={item} onSelect={() => selectIdentity(item)} />)}</div> : null}</section> : null}
       {phase === "confirm" && suggestion ? <Confirmation suggestion={suggestion} busy={loading} onConfirm={() => void confirmIdentity()} onBack={backToSearch} /> : null}
       {phase === "history" && suggestion && history ? <HistoryPanel context={suggestion.context} summary={history} busy={loading} onStart={startDraft} onBack={backToSearch} /> : null}
       {phase !== "search" && error ? <p className="journey-error" role="alert"><CircleAlert size={16} /> {error}</p> : null}

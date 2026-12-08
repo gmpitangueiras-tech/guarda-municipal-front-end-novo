@@ -5391,6 +5391,10 @@ input:focus-visible {
 .journey-search-input button { display: grid; width: 31px; height: 31px; place-items: center; color: #7891a5; border: 0; border-radius: 8px; background: transparent; }
 .journey-search-input button:hover:not(:disabled) { color: #245c88; background: #eaf3f9; }
 .journey-search-input button:disabled { cursor: default; opacity: 0; }
+.journey-support-field { display: grid; gap: 6px; margin-top: 17px; }
+.journey-support-field > span { color: #365875; font-size: 12px; font-weight: 800; }
+.journey-support-field select { min-height: 45px; padding: 0 11px; color: #294c6b; border: 1px solid #cbdce9; border-radius: 10px; background: #fbfdff; font-size: 12px; }
+.journey-support-field small { color: #748ba0; font-size: 10px; line-height: 1.4; }
 .journey-search-status, .journey-search-empty, .journey-error { display: flex; align-items: center; gap: 7px; margin: 13px 0 0; color: #6d8193; font-size: 11px; line-height: 1.5; }
 .journey-error { padding: 11px 12px; color: #94483f; border: 1px solid #efd0ca; border-radius: 11px; background: #fff6f4; }
 .journey-search-empty { flex-direction: column; align-items: stretch; padding: 12px; color: #6b7e8e; border: 1px dashed #d5e1ea; border-radius: 11px; background: #fbfdff; }
