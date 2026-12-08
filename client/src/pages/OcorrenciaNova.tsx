@@ -23,6 +23,7 @@ import type { PerfilFuncional } from "@/lib/auth";
 import { formatCpf, isValidCpfLength } from "@/lib/cpf";
 import { offlineDraftsData, type QuickDraftFormState } from "@/lib/offlineDraftsData";
 import { OfflineVaultError, offlineVault } from "@/lib/offlineVault";
+import { offlineSync } from "@/lib/offlineSync";
 import OccurrenceAttachments from "@/components/occurrences/OccurrenceAttachments";
 import { classificarAnexo } from "@/lib/attachmentPolicy";
 import type { AnexoRascunho, EnvolvidoNovo, GravidadeSlug, OfficerOption } from "@/lib/ocorrencias";
@@ -499,6 +500,8 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
   const [errosAnexos, setErrosAnexos] = useState<Record<string, string>>({});
   const [draftId, setDraftId] = useState<string | null>(null);
   const [draftQueued, setDraftQueued] = useState(false);
+  const [outboxId, setOutboxId] = useState<string | null>(null);
+  const [syncingQueue, setSyncingQueue] = useState(false);
   const [draftSaveState, setDraftSaveState] = useState<"idle" | "saving" | "saved" | "locked" | "disabled" | "error" | "queued">("idle");
   const [draftSaveError, setDraftSaveError] = useState<string | null>(null);
   const [draftQueueNotice, setDraftQueueNotice] = useState<string | null>(null);
@@ -714,7 +717,8 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
     setErroServidor(null);
     try {
       const id = await salvarRascunhoLocal();
-      await offlineDraftsData.enqueueQuickDraft(profile.id, id, montarDados(form, "rapido"));
+      const queuedId = await offlineDraftsData.enqueueQuickDraft(profile.id, id, montarDados(form, "rapido"));
+      setOutboxId(queuedId);
       setDraftQueued(true);
       setDraftSaveState("queued");
       setDraftSaveError(null);
@@ -723,6 +727,30 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
       setDraftSaveError(mensagemErroRascunho(error));
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function sincronizarFilaAgora() {
+    if (!vaultEnabled || !offlineVault.isUnlocked(profile.id) || syncingQueue) return;
+    setSyncingQueue(true);
+    try {
+      const result = await offlineSync.syncOwner(profile.id);
+      const receipt = outboxId ? await offlineVault.getOutboxReceipt(profile.id, outboxId).catch(() => null) : null;
+      if (receipt) {
+        setDraftQueueNotice(receipt.numero_ocorrencia
+          ? `Registro confirmado no servidor — Ocorrência ${receipt.numero_ocorrencia}.`
+          : "Registro confirmado no servidor. O recibo foi salvo neste aparelho.");
+      } else if (result.state === "needs_auth") {
+        setDraftQueueNotice("A fila foi preservada. Entre novamente com o mesmo perfil funcional e toque em Sincronizar agora.");
+      } else if (result.state === "retry_scheduled") {
+        setDraftQueueNotice("A tentativa não foi confirmada. A fila permanece segura e será tentada novamente em uma próxima abertura ou retorno à rede.");
+      } else {
+        setDraftQueueNotice("Nenhum recibo de servidor foi confirmado. A intenção permanece na fila local.");
+      }
+    } catch {
+      setDraftQueueNotice("Não foi possível concluir a tentativa. A fila cifrada foi preservada; tente novamente quando o serviço estiver disponível.");
+    } finally {
+      setSyncingQueue(false);
     }
   }
 
@@ -934,6 +962,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
               </div>
             )}
             {draftQueueNotice ? <p className="occurrence-saved-status" role="status"><CheckCircle2 size={17} aria-hidden="true" />{draftQueueNotice}</p> : null}
+            {draftQueued ? <button type="button" className="occurrences-clear-button" onClick={() => void sincronizarFilaAgora()} disabled={!vaultEnabled || !online || syncingQueue || !offlineVault.isUnlocked(profile.id)}><RefreshCw size={15} className={syncingQueue ? "spin" : undefined} aria-hidden="true" /> {syncingQueue ? "Sincronizando…" : "Sincronizar agora"}</button> : null}
             <section className="occurrence-new-step" aria-labelledby="quick-fact-title">
               <h2 id="quick-fact-title">Dados do fato</h2>
               <div className="occurrence-new-grid">

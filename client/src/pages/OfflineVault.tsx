@@ -35,6 +35,7 @@ function errorMessage(error: unknown): string {
     case "blocked": return "Feche outras abas deste sistema e tente novamente. Os dados não foram alterados.";
     case "already_exists": return "Este perfil já possui um cofre neste dispositivo.";
     case "already_queued": return "Este rascunho já está reservado para envio. Remova a entrada local antes de editá-lo.";
+    case "ambiguous_state": return "A intenção está em processamento ou aguarda confirmação do servidor. Ela foi preservada e não pode ser apagada agora.";
     case "not_found": return "O item solicitado não está disponível neste cofre.";
     default: return "Não foi possível concluir a operação local. Os dados existentes foram preservados.";
   }
@@ -54,6 +55,22 @@ function formatDate(value: string): string {
 
 function modeLabel(mode: DraftSummary["mode"]): string {
   return mode === "bo_rapido" ? "BO Rápido" : "BO Completo";
+}
+
+function draftStateLabel(state: DraftSummary["state"]): string {
+  const labels: Record<DraftSummary["state"], string> = {
+    editing: "Em edição",
+    ready: "Na fila local · ainda não enviado",
+    syncing: "Sincronização em andamento",
+    needs_auth: "Aguardando autenticação do mesmo perfil",
+    needs_input: "Requer revisão dos dados",
+    conflict: "Conflito · retry automático interrompido",
+    permanent_error: "Falha permanente · revisão necessária",
+    record_confirmed: "Registro confirmado no servidor",
+    attachments_pending: "Registro confirmado · anexos pendentes",
+    synced: "Sincronizado",
+  };
+  return labels[state];
 }
 
 export default function OfflineVaultPage({ onlineProfile, onBack, onResumeOnlineDraft }: OfflineVaultPageProps) {
@@ -341,12 +358,12 @@ export default function OfflineVaultPage({ onlineProfile, onBack, onResumeOnline
                         <li key={draft.id}>
                           <div>
                             <strong>{modeLabel(draft.mode)}</strong>
-                            <span>{draft.state === "editing" ? "Em edição" : "Na fila local · ainda não enviado"} · {draft.attachmentCount} anexo(s)</span>
+                            <span>{draftStateLabel(draft.state)} · {draft.attachmentCount} anexo(s)</span>
                             <small>Atualizado em {formatDate(draft.updatedAt)}</small>
                           </div>
                           <div className="offline-vault-draft-actions">
-                            <button className="offline-vault-secondary" type="button" disabled={draft.mode !== "bo_rapido" || draft.state === "ready"} onClick={() => void handleResumeDraft(draft)}>
-                              {draft.state === "ready" ? "Na fila local" : "Editor local"}
+                            <button className="offline-vault-secondary" type="button" disabled={draft.mode !== "bo_rapido" || draft.state !== "editing"} onClick={() => void handleResumeDraft(draft)}>
+                              {draft.state === "editing" ? "Editor local" : "Consultar estado"}
                             </button>
                             {draft.mode === "bo_rapido" && draft.state === "editing" && isOnline && onlineProfile?.id === activeProfile.id ? (
                               <button className="offline-vault-primary" type="button" onClick={() => onResumeOnlineDraft(draft.id)}>

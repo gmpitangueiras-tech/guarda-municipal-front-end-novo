@@ -5,7 +5,8 @@ import ResetPassword from "./pages/ResetPassword";
 import ResetRequest from "./pages/ResetRequest";
 import OfflineVaultPage from "./pages/OfflineVault";
 import { getAuthenticatedProfile, signOut, type PerfilFuncional } from "./lib/auth";
-import { offlineVault } from "./lib/offlineVault";
+import { OFFLINE_VAULT_OUTBOX_EVENT, offlineVault } from "./lib/offlineVault";
+import { offlineSync } from "./lib/offlineSync";
 import { supabase } from "./lib/supabase";
 import { countUnreadMuralNotices } from "./lib/mural";
 import brasaoGuarda from "./assets/brasao-guarda-pitangueiras.png";
@@ -122,6 +123,42 @@ export default function App() {
       if (muralBadgeRevision.current === revision) muralBadgeRevision.current += 1;
     };
   }, [profile?.id]);
+
+  useEffect(() => {
+    if (!sessionReady || !profile) return;
+    let retryTimer: number | null = null;
+    const scheduleRetry = async () => {
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      retryTimer = null;
+      if (document.visibilityState !== "visible" || !offlineVault.isUnlocked(profile.id)) return;
+      try {
+        const items = await offlineVault.listOutbox(profile.id);
+        const due = items.filter((item) => item.state === "queued" || item.state === "ambiguous")
+          .map((item) => Date.parse(item.nextAttemptAt)).filter(Number.isFinite).sort((a, b) => a - b)[0];
+        if (due !== undefined) {
+          retryTimer = window.setTimeout(() => {
+            if (document.visibilityState === "visible" && navigator.onLine) sync();
+          }, Math.max(250, Math.min(2_147_000_000, due - Date.now())));
+        }
+      } catch { /* vault pode ter sido bloqueado durante a tentativa */ }
+    };
+    const sync = () => {
+      void offlineSync.syncOwner(profile.id).catch(() => undefined).finally(() => { void scheduleRetry(); });
+    };
+    const onVisibility = () => { if (document.visibilityState === "visible") sync(); };
+    sync();
+    window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", sync);
+    window.addEventListener(OFFLINE_VAULT_OUTBOX_EVENT, sync);
+    return () => {
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      window.removeEventListener("online", sync);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener(OFFLINE_VAULT_OUTBOX_EVENT, sync);
+    };
+  }, [profile?.id, sessionReady]);
 
   useEffect(() => {
     let active = true;

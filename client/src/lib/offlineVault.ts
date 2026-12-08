@@ -1,5 +1,5 @@
 const DATABASE_NAME = "gm-offline-vault";
-export const OFFLINE_VAULT_SCHEMA_VERSION = 2;
+export const OFFLINE_VAULT_SCHEMA_VERSION = 3;
 const KDF_VERSION = 1;
 const ENVELOPE_VERSION = 1;
 const PBKDF2_ITERATIONS = 600_000;
@@ -12,10 +12,12 @@ const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_FILES_PER_DRAFT = 10;
 const MAX_DRAFT_BYTES = 10 * 1024 * 1024;
 const MAX_VAULT_BYTES = 50 * 1024 * 1024;
+const RECEIPT_RESERVE_BYTES = 4096;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 export const OFFLINE_VAULT_LOCK_EVENT = "gm:offline-vault-locked";
+export const OFFLINE_VAULT_OUTBOX_EVENT = "gm:offline-vault-outbox-changed";
 
 export type OfflineVaultErrorCode =
   | "crypto_unavailable"
@@ -29,6 +31,10 @@ export type OfflineVaultErrorCode =
   | "not_found"
   | "already_exists"
   | "already_queued"
+  | "snapshot_changed"
+  | "lease_lost"
+  | "ambiguous_state"
+  | "receipt_conflict"
   | "limit_exceeded"
   | "quota_exceeded"
   | "transaction_failed";
@@ -44,8 +50,16 @@ export class OfflineVaultError extends Error {
 }
 
 export type DraftMode = "bo_rapido" | "bo_completo";
-export type DraftState = "editing" | "ready";
-export type OutboxState = "queued" | "ambiguous" | "blocked";
+export type DraftState = "editing" | "ready" | "syncing" | "needs_auth" | "needs_input" | "conflict" | "permanent_error" | "record_confirmed" | "attachments_pending" | "synced";
+export type OutboxState = "queued" | "syncing" | "ambiguous" | "needs_auth" | "needs_input" | "conflict" | "permanent_error" | "record_confirmed" | "attachments_pending" | "synced" | "blocked";
+
+export type OccurrenceSyncReceipt = {
+  id: string;
+  numero_ocorrencia: string | null;
+  modo_criacao: string;
+  gravidade: string;
+  status: "synced";
+};
 
 export type VaultProfile = {
   id: string;
@@ -86,6 +100,21 @@ export type OutboxSummary = {
   state: OutboxState;
   createdAt: string;
   idempotencyKey: string;
+  attemptCount: number;
+  nextAttemptAt: string;
+  lastErrorCode: string | null;
+  lastAttemptAt: string | null;
+  receipt?: OccurrenceSyncReceipt | null;
+};
+
+export type OutboxClaim = {
+  id: string;
+  draftId: string;
+  ownerProfileId: string;
+  idempotencyKey: string;
+  leaseToken: string;
+  attemptCount: number;
+  payloadHash: string;
 };
 
 export type VaultUsage = {
@@ -100,7 +129,7 @@ export type VaultUsage = {
 type Envelope = {
   version: number;
   ownerProfileId: string;
-  recordType: "account" | "draft" | "outbox" | "outbox_payload";
+  recordType: "account" | "draft" | "outbox" | "outbox_payload" | "outbox_receipt";
   recordId: string;
   iv: ArrayBuffer;
   ciphertext: ArrayBuffer;
@@ -138,7 +167,45 @@ type OutboxRow = {
   idempotencyKey: string;
   payloadEnvelope: Envelope;
   payloadBytes: number;
+  attemptCount?: number;
+  nextAttemptAt?: string;
+  lastErrorCode?: string | null;
+  lastAttemptAt?: string | null;
+  leaseToken?: string | null;
+  leaseExpiresAt?: string | null;
+  payloadHash?: string | null;
+  receiptReserveBytes?: number;
+  receiptEnvelope?: Envelope | null;
+  receiptBytes?: number;
 };
+
+const SAFE_ERROR_CODES = new Set([
+  "network", "timeout", "rate_limited", "server_unavailable", "auth_required",
+  "profile_inactive", "permission_denied", "invalid_payload", "idempotency_conflict",
+  "unsupported_contract", "invalid_receipt", "snapshot_hash_missing", "unknown_server_error",
+]);
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
+function validateReceipt(value: unknown): OccurrenceSyncReceipt {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail("integrity_failure");
+  const row = value as Record<string, unknown>;
+  if (!isUuid(row.id) || row.status !== "synced"
+    || (row.numero_ocorrencia !== null && (typeof row.numero_ocorrencia !== "string" || row.numero_ocorrencia.length > 64 || !/^[A-Za-z0-9./_-]+$/.test(row.numero_ocorrencia)))
+    || !["rapido", "completo"].includes(String(row.modo_criacao))
+    || !["baixa", "media", "alta", "critica", "nao_informado"].includes(String(row.gravidade))) {
+    fail("integrity_failure");
+  }
+  return {
+    id: row.id,
+    numero_ocorrencia: row.numero_ocorrencia as string | null,
+    modo_criacao: row.modo_criacao as string,
+    gravidade: row.gravidade as string,
+    status: "synced",
+  };
+}
 
 type PayloadRow = {
   id: string;
@@ -253,6 +320,10 @@ function createSchema(request: IDBOpenDBRequest, oldVersion: number): void {
     makeIndex(tx.objectStore("outbox"), "ownerProfileIdDraftId", ["ownerProfileId", "draftId"]);
     makeIndex(tx.objectStore("outbox_payloads"), "ownerProfileIdDraftId", ["ownerProfileId", "draftId"]);
   }
+
+  if (oldVersion < 3) {
+    makeIndex(tx.objectStore("outbox"), "ownerProfileIdState", ["ownerProfileId", "state"]);
+  }
 }
 
 function encodeJson(value: unknown): Uint8Array {
@@ -264,6 +335,22 @@ function encodeJson(value: unknown): Uint8Array {
   }
   if (typeof serialized !== "string") fail("invalid_input");
   return encoder.encode(serialized);
+}
+
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    const serialized = JSON.stringify(value);
+    if (typeof serialized !== "string") fail("invalid_input");
+    return serialized;
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right));
+  return `{${entries.map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
+}
+
+export async function hashOfflineSnapshot(value: unknown): Promise<string> {
+  const digest = await getCrypto().subtle.digest("SHA-256", encoder.encode(canonicalJson(value)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function decodeJson(bytes: ArrayBuffer): unknown {
@@ -306,6 +393,10 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
           if (typeof globalThis.dispatchEvent === "function" && typeof Event !== "undefined") {
             globalThis.dispatchEvent(new Event(OFFLINE_VAULT_LOCK_EVENT));
           }
+        } else if (event.data?.type === "outbox-changed") {
+          if (typeof globalThis.dispatchEvent === "function" && typeof Event !== "undefined") {
+            globalThis.dispatchEvent(new Event(OFFLINE_VAULT_OUTBOX_EVENT));
+          }
         }
       };
     } catch {
@@ -318,6 +409,18 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
     const key = keys.get(ownerProfileId);
     if (!key) fail("locked");
     return key;
+  }
+
+  function announceOutboxChanged(ownerProfileId: string, outboxId: string): void {
+    ensureChannel();
+    channel?.postMessage({ type: "outbox-changed", ownerProfileId, outboxId });
+    dispatchOutboxChanged();
+  }
+
+  function dispatchOutboxChanged(): void {
+    if (typeof globalThis.dispatchEvent === "function" && typeof Event !== "undefined") {
+      globalThis.dispatchEvent(new Event(OFFLINE_VAULT_OUTBOX_EVENT));
+    }
   }
 
   function openDatabase(): Promise<IDBDatabase> {
@@ -572,6 +675,7 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
         clearKeys(true);
         keys.set(ownerProfileId, key);
         ensureChannel();
+        dispatchOutboxChanged();
         return { id: ownerProfileId, displayName: metadata.displayName };
       } catch (error) {
         if (error instanceof OfflineVaultError && error.code === "unsupported_version") throw error;
@@ -601,6 +705,7 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       }
       if (!unlocked.length) fail("wrong_secret_or_corrupt");
       ensureChannel();
+      dispatchOutboxChanged();
       return unlocked;
     },
 
@@ -609,6 +714,7 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       if (!key) fail("locked");
       clearKeys(true);
       keys.set(ownerProfileId, key);
+      dispatchOutboxChanged();
     },
 
     lock(ownerProfileId?: string): void {
@@ -769,23 +875,38 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       const key = assertUnlocked(ownerProfileId);
       const id = newId();
       const idempotencyKey = newId();
-      const envelope = await encryptEnvelope(key, ownerProfileId, "outbox", id, encodeJson({
+      const immutablePayload = {
         draftId,
         mode: draft.mode,
         payload: draft.payload,
         fileIds: draft.files.map((file) => file.id),
+      };
+      const payloadHash = await hashOfflineSnapshot(immutablePayload);
+      const envelope = await encryptEnvelope(key, ownerProfileId, "outbox", id, encodeJson({
+        ...immutablePayload,
       }));
+      const now = new Date().toISOString();
       const row: OutboxRow = {
         id,
         ownerProfileId,
         draftId,
         state: "queued",
-        createdAt: new Date().toISOString(),
+        createdAt: now,
         idempotencyKey,
         payloadEnvelope: envelope,
         payloadBytes: envelope.ciphertext.byteLength,
+        attemptCount: 0,
+        nextAttemptAt: now,
+        lastErrorCode: null,
+        lastAttemptAt: null,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        payloadHash,
+        receiptReserveBytes: RECEIPT_RESERVE_BYTES,
+        receiptEnvelope: null,
+        receiptBytes: 0,
       };
-      await checkBrowserQuota(row.payloadBytes);
+      await checkBrowserQuota(row.payloadBytes + RECEIPT_RESERVE_BYTES);
       const db = await openDatabase();
       const tx = db.transaction(["accounts", "drafts", "outbox", "outbox_payloads"], "readwrite");
       const done = transactionDone(tx);
@@ -811,13 +932,14 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
         const queueKeys = values[3] as IDBValidKey[];
         const fileKeys = values[4] as IDBValidKey[];
         if (!account || !storedDraft || storedDraft.ownerProfileId !== ownerProfileId) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
+        if (storedDraft.updatedAt !== draft.updatedAt) { failure = new OfflineVaultError("snapshot_changed"); tx.abort(); return; }
         if (queueKeys.length) { failure = new OfflineVaultError("already_queued"); tx.abort(); return; }
         if (fileKeys.length !== draft.files.length) { failure = new OfflineVaultError("integrity_failure"); tx.abort(); return; }
-        const projected = accountRows.reduce((sum, item) => sum + (item.usageBytes || 0), 0) + row.payloadBytes;
+        const projected = accountRows.reduce((sum, item) => sum + (item.usageBytes || 0), 0) + row.payloadBytes + RECEIPT_RESERVE_BYTES;
         if (projected > maxVaultBytes) { failure = new OfflineVaultError("quota_exceeded"); tx.abort(); return; }
         outbox.add(row);
         drafts.put({ ...storedDraft, state: "ready", updatedAt: row.createdAt });
-        accounts.put({ ...account, usageBytes: account.usageBytes + row.payloadBytes });
+        accounts.put({ ...account, usageBytes: account.usageBytes + row.payloadBytes + RECEIPT_RESERVE_BYTES });
       };
       requests.forEach((request, index) => {
         request.onsuccess = () => { values[index] = request.result; completed += 1; onAllReady(); };
@@ -827,6 +949,7 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       } catch (error) {
         throw failure ?? mapStorageError(error);
       }
+      announceOutboxChanged(ownerProfileId, id);
       return id;
     },
 
@@ -834,9 +957,44 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       assertUnlocked(ownerProfileId);
       const db = await openDatabase();
       const rows = await requestPromise<OutboxRow[]>(db.transaction("outbox", "readonly").objectStore("outbox").index("ownerProfileId").getAll(IDBKeyRange.only(ownerProfileId)));
-      return rows.filter((row) => row.ownerProfileId === ownerProfileId).map(({ id, draftId, state, createdAt, idempotencyKey }) => ({
-        id, draftId, state, createdAt, idempotencyKey,
+      return rows.filter((row) => row.ownerProfileId === ownerProfileId).map((row) => ({
+        id: row.id,
+        draftId: row.draftId,
+        state: row.state,
+        createdAt: row.createdAt,
+        idempotencyKey: row.idempotencyKey,
+        attemptCount: row.attemptCount ?? 0,
+        nextAttemptAt: row.nextAttemptAt ?? row.createdAt,
+        lastErrorCode: row.lastErrorCode && SAFE_ERROR_CODES.has(row.lastErrorCode) ? row.lastErrorCode : null,
+        lastAttemptAt: row.lastAttemptAt ?? null,
       }));
+    },
+
+    async reactivateNeedsAuth(ownerProfileId: string): Promise<void> {
+      assertUnlocked(ownerProfileId);
+      const now = new Date().toISOString();
+      const db = await openDatabase();
+      const tx = db.transaction(["outbox", "drafts"], "readwrite");
+      const done = transactionDone(tx);
+      const outbox = tx.objectStore("outbox");
+      const drafts = tx.objectStore("drafts");
+      const rowsRequest = outbox.index("ownerProfileIdState").getAll([ownerProfileId, "needs_auth"]);
+      let changed: string[] = [];
+      rowsRequest.onsuccess = () => {
+        const rows = rowsRequest.result as OutboxRow[];
+        changed = rows.filter((row) => row.ownerProfileId === ownerProfileId).map((row) => row.id);
+        for (const row of rows) {
+          if (row.ownerProfileId !== ownerProfileId) continue;
+          const draftRequest = drafts.get(row.draftId);
+          draftRequest.onsuccess = () => {
+            const draft = draftRequest.result as DraftRow | undefined;
+            outbox.put({ ...row, state: "queued", nextAttemptAt: now, lastErrorCode: null });
+            if (draft?.ownerProfileId === ownerProfileId) drafts.put({ ...draft, state: "ready", updatedAt: now });
+          };
+        }
+      };
+      await done;
+      changed.forEach((id) => announceOutboxChanged(ownerProfileId, id));
     },
 
     async getOutboxPayload(ownerProfileId: string, id: string): Promise<unknown> {
@@ -847,8 +1005,176 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       return decodeJson(await decryptEnvelope(key, row.payloadEnvelope, ownerProfileId, "outbox", id));
     },
 
-    async removeOutboxItem(ownerProfileId: string, id: string): Promise<void> {
+    async claimNextOutbox(ownerProfileId: string, options: { now?: string; leaseMs?: number } = {}): Promise<OutboxClaim | null> {
       assertUnlocked(ownerProfileId);
+      const now = options.now ?? new Date().toISOString();
+      const nowMs = Date.parse(now);
+      const leaseMs = Math.max(15_000, Math.min(options.leaseMs ?? 60_000, 5 * 60_000));
+      if (!Number.isFinite(nowMs)) fail("invalid_input");
+      const db = await openDatabase();
+      const tx = db.transaction(["outbox", "drafts"], "readwrite");
+      const done = transactionDone(tx);
+      const outbox = tx.objectStore("outbox");
+      const drafts = tx.objectStore("drafts");
+      const states: OutboxState[] = ["queued", "ambiguous", "syncing"];
+      const requests = states.map((state) => outbox.index("ownerProfileIdState").getAll([ownerProfileId, state]));
+      let claim: OutboxClaim | null = null;
+      let changedId: string | null = null;
+      let failure: OfflineVaultError | null = null;
+      const values: OutboxRow[][] = new Array(requests.length);
+      let completed = 0;
+      const onReady = () => {
+        if (++completed !== requests.length) return;
+        const rows = values.flat().filter((row) => row.ownerProfileId === ownerProfileId);
+        rows.sort((left, right) => (left.nextAttemptAt ?? left.createdAt).localeCompare(right.nextAttemptAt ?? right.createdAt));
+        const eligible = rows.find((row) => {
+          if (row.state === "syncing") return !row.leaseExpiresAt || Date.parse(row.leaseExpiresAt) <= nowMs;
+          return Date.parse(row.nextAttemptAt ?? row.createdAt) <= nowMs;
+        });
+        if (!eligible) return;
+        const payloadHash = eligible.payloadHash;
+        if (!payloadHash || !/^[a-f0-9]{64}$/.test(payloadHash)) {
+          const draftRequest = drafts.get(eligible.draftId);
+          draftRequest.onsuccess = () => {
+            const draft = draftRequest.result as DraftRow | undefined;
+            outbox.put({ ...eligible, state: "needs_input", lastErrorCode: "snapshot_hash_missing", leaseToken: null, leaseExpiresAt: null });
+            if (draft?.ownerProfileId === ownerProfileId) drafts.put({ ...draft, state: "needs_input", updatedAt: now });
+            changedId = eligible.id;
+          };
+          return;
+        }
+        const draftRequest = drafts.get(eligible.draftId);
+        draftRequest.onsuccess = () => {
+          const draft = draftRequest.result as DraftRow | undefined;
+          if (!draft || draft.ownerProfileId !== ownerProfileId) {
+            failure = new OfflineVaultError("not_found");
+            try { tx.abort(); } catch { /* transaction may already be inactive */ }
+            return;
+          }
+          const leaseToken = newId();
+          const leaseExpiresAt = new Date(nowMs + leaseMs).toISOString();
+          const attemptCount = (eligible.attemptCount ?? 0) + 1;
+          outbox.put({ ...eligible, state: "syncing", attemptCount, lastAttemptAt: now, lastErrorCode: null, leaseToken, leaseExpiresAt });
+          drafts.put({ ...draft, state: "syncing", updatedAt: now });
+          claim = { id: eligible.id, draftId: eligible.draftId, ownerProfileId, idempotencyKey: eligible.idempotencyKey, leaseToken, attemptCount, payloadHash };
+          changedId = eligible.id;
+        };
+      };
+      requests.forEach((request, index) => {
+        request.onsuccess = () => { values[index] = request.result as OutboxRow[]; onReady(); };
+      });
+      try { await done; } catch (error) { throw failure ?? mapStorageError(error); }
+      if (changedId) announceOutboxChanged(ownerProfileId, changedId);
+      return claim;
+    },
+
+    async getClaimPayload(claim: OutboxClaim): Promise<unknown> {
+      const key = assertUnlocked(claim.ownerProfileId);
+      const db = await openDatabase();
+      const row = await requestPromise<OutboxRow | undefined>(db.transaction("outbox", "readonly").objectStore("outbox").get(claim.id));
+      if (!row || row.ownerProfileId !== claim.ownerProfileId) fail("not_found");
+      if (row.state !== "syncing" || row.leaseToken !== claim.leaseToken || row.payloadHash !== claim.payloadHash) fail("lease_lost");
+      const payload = decodeJson(await decryptEnvelope(key, row.payloadEnvelope, claim.ownerProfileId, "outbox", claim.id));
+      if (await hashOfflineSnapshot(payload) !== claim.payloadHash) fail("integrity_failure");
+      return payload;
+    },
+
+    async settleClaim(claim: OutboxClaim, input: { state: "queued" | "ambiguous" | "needs_auth" | "needs_input" | "conflict" | "permanent_error"; errorCode: string; nextAttemptAt?: string }): Promise<void> {
+      assertUnlocked(claim.ownerProfileId);
+      const errorCode = SAFE_ERROR_CODES.has(input.errorCode) ? input.errorCode : "unknown_server_error";
+      const nextAttemptAt = input.nextAttemptAt ?? new Date().toISOString();
+      if (!Number.isFinite(Date.parse(nextAttemptAt))) fail("invalid_input");
+      const db = await openDatabase();
+      const tx = db.transaction(["outbox", "drafts"], "readwrite");
+      const done = transactionDone(tx);
+      const outbox = tx.objectStore("outbox");
+      const drafts = tx.objectStore("drafts");
+      let failure: OfflineVaultError | null = null;
+      const request = outbox.get(claim.id);
+      request.onsuccess = () => {
+        const row = request.result as OutboxRow | undefined;
+        if (!row || row.ownerProfileId !== claim.ownerProfileId) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
+        if (row.state !== "syncing" || row.leaseToken !== claim.leaseToken) { failure = new OfflineVaultError("lease_lost"); tx.abort(); return; }
+        const draftRequest = drafts.get(claim.draftId);
+        draftRequest.onsuccess = () => {
+          const draft = draftRequest.result as DraftRow | undefined;
+          if (!draft || draft.ownerProfileId !== claim.ownerProfileId) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
+          const now = new Date().toISOString();
+          outbox.put({ ...row, state: input.state, lastErrorCode: errorCode, nextAttemptAt, leaseToken: null, leaseExpiresAt: null });
+          const draftState: DraftState = input.state === "queued" || input.state === "ambiguous" ? "ready" : input.state;
+          drafts.put({ ...draft, state: draftState, updatedAt: now });
+        };
+      };
+      try { await done; } catch (error) { throw failure ?? mapStorageError(error); }
+      announceOutboxChanged(claim.ownerProfileId, claim.id);
+    },
+
+    async persistReceipt(claim: OutboxClaim, rawReceipt: unknown): Promise<OccurrenceSyncReceipt> {
+      const key = assertUnlocked(claim.ownerProfileId);
+      const receipt = validateReceipt(rawReceipt);
+      const currentDb = await openDatabase();
+      const currentRow = await requestPromise<OutboxRow | undefined>(currentDb.transaction("outbox", "readonly").objectStore("outbox").get(claim.id));
+      if (!currentRow || currentRow.ownerProfileId !== claim.ownerProfileId) fail("not_found");
+      if (currentRow.state === "record_confirmed" && currentRow.receiptEnvelope) {
+        const existing = validateReceipt(decodeJson(await decryptEnvelope(key, currentRow.receiptEnvelope, claim.ownerProfileId, "outbox_receipt", claim.id)));
+        if (JSON.stringify(existing) === JSON.stringify(receipt)) return existing;
+        fail("receipt_conflict");
+      }
+      const receiptEnvelope = await encryptEnvelope(key, claim.ownerProfileId, "outbox_receipt", claim.id, encodeJson(receipt));
+      const db = await openDatabase();
+      const tx = db.transaction(["accounts", "outbox", "drafts"], "readwrite");
+      const done = transactionDone(tx);
+      const accounts = tx.objectStore("accounts");
+      const outbox = tx.objectStore("outbox");
+      const drafts = tx.objectStore("drafts");
+      let failure: OfflineVaultError | null = null;
+      const request = outbox.get(claim.id);
+      request.onsuccess = () => {
+        const row = request.result as OutboxRow | undefined;
+        if (!row || row.ownerProfileId !== claim.ownerProfileId) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
+        if (row.state === "record_confirmed" && row.receiptEnvelope) {
+          failure = new OfflineVaultError("receipt_conflict"); tx.abort(); return;
+        }
+        if (row.state !== "syncing" || row.leaseToken !== claim.leaseToken || row.payloadHash !== claim.payloadHash) {
+          failure = new OfflineVaultError("lease_lost"); tx.abort(); return;
+        }
+        const requests = [accounts.get(claim.ownerProfileId), drafts.get(claim.draftId)];
+        const values: unknown[] = [];
+        let completed = 0;
+        const finish = () => {
+          if (++completed !== requests.length) return;
+          const account = values[0] as AccountRow | undefined;
+          const draft = values[1] as DraftRow | undefined;
+          if (!account || !draft || draft.ownerProfileId !== claim.ownerProfileId) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
+          const oldReserve = row.receiptReserveBytes ?? 0;
+          const actualBytes = receiptEnvelope.ciphertext.byteLength;
+          const delta = actualBytes - oldReserve;
+          const newTotal = Math.max(0, account.usageBytes + delta);
+          if (newTotal > maxVaultBytes) { failure = new OfflineVaultError("quota_exceeded"); tx.abort(); return; }
+          const now = new Date().toISOString();
+          outbox.put({ ...row, state: "record_confirmed", receiptEnvelope, receiptBytes: actualBytes, receiptReserveBytes: 0, leaseToken: null, leaseExpiresAt: null, lastErrorCode: null, nextAttemptAt: now });
+          drafts.put({ ...draft, state: "record_confirmed", updatedAt: now });
+          accounts.put({ ...account, usageBytes: newTotal });
+        };
+        requests.forEach((item, index) => { item.onsuccess = () => { values[index] = item.result; finish(); }; });
+      };
+      try { await done; } catch (error) { throw failure ?? mapStorageError(error); }
+      announceOutboxChanged(claim.ownerProfileId, claim.id);
+      return receipt;
+    },
+
+    async getOutboxReceipt(ownerProfileId: string, id: string): Promise<OccurrenceSyncReceipt | null> {
+      const key = assertUnlocked(ownerProfileId);
+      const db = await openDatabase();
+      const row = await requestPromise<OutboxRow | undefined>(db.transaction("outbox", "readonly").objectStore("outbox").get(id));
+      if (!row || row.ownerProfileId !== ownerProfileId) fail("not_found");
+      if (!row.receiptEnvelope) return null;
+      return validateReceipt(decodeJson(await decryptEnvelope(key, row.receiptEnvelope, ownerProfileId, "outbox_receipt", id)));
+    },
+
+    async removeOutboxItem(ownerProfileId: string, id: string, confirmed = false): Promise<void> {
+      assertUnlocked(ownerProfileId);
+      if (!confirmed) fail("invalid_input");
       const db = await openDatabase();
       const tx = db.transaction(["accounts", "outbox"], "readwrite");
       const done = transactionDone(tx);
@@ -859,15 +1185,17 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
       rowRequest.onsuccess = () => {
         const row = rowRequest.result as OutboxRow | undefined;
         if (!row || row.ownerProfileId !== ownerProfileId) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
+        if (["syncing", "ambiguous", "record_confirmed", "attachments_pending"].includes(row.state)) { failure = new OfflineVaultError("ambiguous_state"); tx.abort(); return; }
         const accountRequest = accounts.get(ownerProfileId);
         accountRequest.onsuccess = () => {
           const account = accountRequest.result as AccountRow | undefined;
           if (!account) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
           outbox.delete(id);
-          accounts.put({ ...account, usageBytes: Math.max(0, account.usageBytes - row.payloadBytes) });
+          accounts.put({ ...account, usageBytes: Math.max(0, account.usageBytes - row.payloadBytes - (row.receiptReserveBytes ?? 0) - (row.receiptBytes ?? 0)) });
         };
       };
       try { await done; } catch (error) { throw failure ?? mapStorageError(error); }
+      announceOutboxChanged(ownerProfileId, id);
     },
 
     async deleteDraft(ownerProfileId: string, id: string, confirmed: boolean): Promise<void> {
@@ -894,7 +1222,9 @@ export function createOfflineVault(options: OfflineVaultOptions = {}) {
           const files = values[1] as PayloadRow[];
           const queued = values[2] as OutboxRow[];
           if (!account) { failure = new OfflineVaultError("not_found"); tx.abort(); return; }
-          const removedBytes = draft.payloadBytes + files.reduce((sum, file) => sum + file.payloadBytes, 0) + queued.reduce((sum, item) => sum + item.payloadBytes, 0);
+          if (queued.some((item) => ["syncing", "ambiguous"].includes(item.state))) { failure = new OfflineVaultError("ambiguous_state"); tx.abort(); return; }
+          const removedBytes = draft.payloadBytes + files.reduce((sum, file) => sum + file.payloadBytes, 0)
+            + queued.reduce((sum, item) => sum + item.payloadBytes + (item.receiptReserveBytes ?? 0) + (item.receiptBytes ?? 0), 0);
           let remaining = 2;
           const finish = () => {
             remaining -= 1;

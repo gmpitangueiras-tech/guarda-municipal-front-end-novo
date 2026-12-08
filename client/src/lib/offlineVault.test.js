@@ -198,7 +198,7 @@ test("falha de cota preserva o draft anterior e cota do browser impede gravaçã
   }
 });
 
-test("upgrade v1 para v2 mantém os stores e adiciona índices compostos", async () => {
+test("upgrade v1 para v3 mantém stores e adiciona índices sem ler payloads", async () => {
   await withVault(async (_vault, name) => {
     const legacy = await new Promise((resolve, reject) => {
       const request = indexedDB.open(name, 1);
@@ -220,10 +220,11 @@ test("upgrade v1 para v2 mantém os stores e adiciona índices compostos", async
 
     assert.equal(await _vault.accountCount(), 0);
     const upgraded = await openDatabase(name);
-    assert.equal(upgraded.version, 2);
+    assert.equal(upgraded.version, 3);
     assert.equal(upgraded.transaction("drafts").objectStore("drafts").indexNames.contains("ownerProfileIdDraftId"), true);
     assert.equal(upgraded.transaction("outbox").objectStore("outbox").indexNames.contains("ownerProfileIdDraftId"), true);
     assert.equal(upgraded.transaction("outbox_payloads").objectStore("outbox_payloads").indexNames.contains("ownerProfileIdDraftId"), true);
+    assert.equal(upgraded.transaction("outbox").objectStore("outbox").indexNames.contains("ownerProfileIdState"), true);
     upgraded.close();
   });
 });
@@ -273,4 +274,136 @@ test("enfileirar marca o draft como ready atomicamente e congela o snapshot cifr
       hasCode("already_queued"),
     );
   });
+});
+
+test("claim IndexedDB é atômico e lease vencido pode ser recuperado sem mudar chave/hash", async () => {
+  await withVault(async (vault) => {
+    await vault.createVault({ id: PROFILE_A, displayName: "Perfil A" }, SECRET_A);
+    const draftId = await vault.saveDraft({ ownerProfileId: PROFILE_A, mode: "bo_rapido", payload: { serverData: { relato: "sintético" } } });
+    const outboxId = await vault.enqueueDraft(PROFILE_A, draftId);
+    const firstAt = new Date(Date.now() + 60_000).toISOString();
+    const [first, second] = await Promise.all([
+      vault.claimNextOutbox(PROFILE_A, { now: firstAt, leaseMs: 15_000 }),
+      vault.claimNextOutbox(PROFILE_A, { now: firstAt, leaseMs: 15_000 }),
+    ]);
+    assert.equal([first, second].filter(Boolean).length, 1);
+    const initial = first ?? second;
+    const recovered = await vault.claimNextOutbox(PROFILE_A, { now: new Date(Date.parse(firstAt) + 16_000).toISOString(), leaseMs: 15_000 });
+    assert.ok(recovered);
+    assert.notEqual(recovered.leaseToken, initial.leaseToken);
+    assert.equal(recovered.idempotencyKey, initial.idempotencyKey);
+    assert.equal(recovered.payloadHash, initial.payloadHash);
+    await assert.rejects(vault.settleClaim(initial, { state: "queued", errorCode: "network" }), hasCode("lease_lost"));
+    assert.deepEqual(await vault.getClaimPayload(recovered), {
+      draftId,
+      mode: "bo_rapido",
+      payload: { serverData: { relato: "sintético" } },
+      fileIds: [],
+    });
+    assert.equal((await vault.listOutbox(PROFILE_A)).find((item) => item.id === outboxId).attemptCount, 2);
+  });
+});
+
+test("recibo válido é cifrado e atualizado atomicamente, repetição idêntica é idempotente", async () => {
+  await withVault(async (vault, name) => {
+    await vault.createVault({ id: PROFILE_A, displayName: "Perfil A" }, SECRET_A);
+    const draftId = await vault.saveDraft({ ownerProfileId: PROFILE_A, mode: "bo_rapido", payload: { serverData: { relato: "sintético" } } });
+    const outboxId = await vault.enqueueDraft(PROFILE_A, draftId);
+    const claim = await vault.claimNextOutbox(PROFILE_A);
+    const receipt = { id: "30000000-0000-4000-8000-000000000003", numero_ocorrencia: "GM-2026-01", modo_criacao: "rapido", gravidade: "media", status: "synced" };
+    assert.deepEqual(await vault.persistReceipt(claim, receipt), receipt);
+    assert.deepEqual(await vault.persistReceipt(claim, receipt), receipt);
+    assert.equal((await vault.listDrafts(PROFILE_A))[0].state, "record_confirmed");
+    assert.equal((await vault.listOutbox(PROFILE_A))[0].state, "record_confirmed");
+    assert.deepEqual(await vault.getOutboxReceipt(PROFILE_A, outboxId), receipt);
+    const db = await openDatabase(name);
+    const row = await new Promise((resolve, reject) => {
+      const request = db.transaction("outbox", "readonly").objectStore("outbox").get(outboxId);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    assert.equal(JSON.stringify(row).includes("GM-2026-01"), false);
+    assert.ok(row.receiptEnvelope.ciphertext instanceof ArrayBuffer);
+  });
+});
+
+test("estado ambíguo preserva a intenção e bloqueia exclusão", async () => {
+  await withVault(async (vault) => {
+    await vault.createVault({ id: PROFILE_A, displayName: "Perfil A" }, SECRET_A);
+    const draftId = await vault.saveDraft({ ownerProfileId: PROFILE_A, mode: "bo_rapido", payload: { serverData: { relato: "sintético" } } });
+    const outboxId = await vault.enqueueDraft(PROFILE_A, draftId);
+    const claim = await vault.claimNextOutbox(PROFILE_A);
+    await vault.settleClaim(claim, { state: "ambiguous", errorCode: "network", nextAttemptAt: new Date(Date.now() + 60_000).toISOString() });
+    await assert.rejects(vault.removeOutboxItem(PROFILE_A, outboxId, true), hasCode("ambiguous_state"));
+    await assert.rejects(vault.deleteDraft(PROFILE_A, draftId, true), hasCode("ambiguous_state"));
+    assert.equal((await vault.listOutbox(PROFILE_A))[0].state, "ambiguous");
+  });
+});
+
+
+test("upgrade v2→v3 preserva ciphertext e metadados antigos sem descriptografar", async () => {
+  const name = databaseName();
+  const vault = createVault(name);
+  const legacyRow = {
+    id: "70000000-0000-4000-8000-000000000007",
+    ownerProfileId: PROFILE_A,
+    draftId: "80000000-0000-4000-8000-000000000008",
+    state: "queued",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    idempotencyKey: "90000000-0000-4000-8000-000000000009",
+    payloadEnvelope: {
+      version: 1,
+      ownerProfileId: PROFILE_A,
+      recordType: "outbox",
+      recordId: "70000000-0000-4000-8000-000000000007",
+      iv: Uint8Array.from([1, 2, 3]).buffer,
+      ciphertext: Uint8Array.from([9, 8, 7, 6]).buffer,
+      payloadBytes: 4,
+    },
+    payloadBytes: 4,
+  };
+  try {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, 2);
+      request.onupgradeneeded = () => {
+        const accounts = request.result.createObjectStore("accounts", { keyPath: "ownerProfileId" });
+        void accounts;
+        const drafts = request.result.createObjectStore("drafts", { keyPath: "id" });
+        drafts.createIndex("ownerProfileId", "ownerProfileId");
+        drafts.createIndex("ownerProfileIdUpdatedAt", ["ownerProfileId", "updatedAt"]);
+        drafts.createIndex("ownerProfileIdDraftId", ["ownerProfileId", "id"]);
+        const outbox = request.result.createObjectStore("outbox", { keyPath: "id" });
+        outbox.createIndex("ownerProfileId", "ownerProfileId");
+        outbox.createIndex("ownerProfileIdDraftId", ["ownerProfileId", "draftId"]);
+        const payloads = request.result.createObjectStore("outbox_payloads", { keyPath: "id" });
+        payloads.createIndex("ownerProfileId", "ownerProfileId");
+        payloads.createIndex("ownerProfileIdDraftId", ["ownerProfileId", "draftId"]);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("outbox", "readwrite");
+      tx.objectStore("outbox").put(legacyRow);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+
+    assert.equal(await vault.accountCount(), 0);
+    const upgraded = await openDatabase(name);
+    const stored = await new Promise((resolve, reject) => {
+      const request = upgraded.transaction("outbox", "readonly").objectStore("outbox").get(legacyRow.id);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    assert.deepEqual([...new Uint8Array(stored.payloadEnvelope.ciphertext)], [9, 8, 7, 6]);
+    assert.equal(stored.payloadHash, undefined);
+    assert.equal(upgraded.version, 3);
+    upgraded.close();
+  } finally {
+    await vault.closeForTests();
+    await deleteDatabase(name);
+  }
 });
