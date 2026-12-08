@@ -12,6 +12,7 @@ import {
   type VaultUsage,
 } from "@/lib/offlineVault";
 import { offlineDraftsData, type QuickDraftRecord } from "@/lib/offlineDraftsData";
+import { isOfflineVaultPilotEnabled } from "@/lib/offlineRollout";
 import OfflineQuickDraftEditor from "@/pages/OfflineQuickDraftEditor";
 
 type OfflineVaultPageProps = {
@@ -203,6 +204,10 @@ export default function OfflineVaultPage({ onlineProfile, onBack, onResumeOnline
     }
     if (!isOnline || !navigator.onLine || !onlineProfile) {
       setError("A criação do cofre exige conexão e um perfil ativo confirmado pelo servidor. Um cofre existente pode ser desbloqueado localmente.");
+      return;
+    }
+    if (!isOfflineVaultPilotEnabled(onlineProfile.id)) {
+      setError("O cofre local está em piloto controlado. Esta conta ainda não foi habilitada; nenhum dado foi gravado.");
       return;
     }
 

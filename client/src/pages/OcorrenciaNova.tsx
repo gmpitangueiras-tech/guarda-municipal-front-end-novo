@@ -24,6 +24,7 @@ import { formatCpf, isValidCpfLength } from "@/lib/cpf";
 import { offlineDraftsData, type QuickDraftFormState } from "@/lib/offlineDraftsData";
 import { OfflineVaultError, offlineVault } from "@/lib/offlineVault";
 import { offlineSync } from "@/lib/offlineSync";
+import { isOfflineVaultPilotEnabled } from "@/lib/offlineRollout";
 import OccurrenceAttachments from "@/components/occurrences/OccurrenceAttachments";
 import { classificarAnexo } from "@/lib/attachmentPolicy";
 import type { AnexoRascunho, EnvolvidoNovo, GravidadeSlug, OfficerOption } from "@/lib/ocorrencias";
@@ -480,7 +481,7 @@ function EquipeCampos({
 
 export default function OcorrenciaNova({ profile, draftId: draftIdToResume = null }: { profile: PerfilFuncional; draftId?: string | null }) {
   const assinante = podeAssinarAtendimento(profile.perfil);
-  const vaultEnabled = import.meta.env.VITE_OFFLINE_VAULT_ENABLED === "true";
+  const vaultEnabled = isOfflineVaultPilotEnabled(profile.id);
   const [modo, setModo] = useState<ModoRegistro>(null);
   const [indice, setIndice] = useState(0);
   const [maxima, setMaxima] = useState(0);

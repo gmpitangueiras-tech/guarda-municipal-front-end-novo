@@ -1,4 +1,5 @@
 import type { OutboxClaim } from "./offlineVault.ts";
+import { emitOfflineTelemetry, isOfflineVaultPilotEnabled } from "./offlineRollout.ts";
 
 const MAX_ITEMS_PER_RUN = 5;
 const RETRY_BASE_MS = 30_000;
@@ -60,6 +61,7 @@ export function createOfflineSync(options: {
   random?: () => number;
   now?: () => number;
   verifyOwner?: (ownerProfileId: string) => Promise<boolean>;
+  pilotGate?: (ownerProfileId: string) => boolean;
 } = {}) {
   let vault = options.vault;
   let client = options.client;
@@ -71,6 +73,7 @@ export function createOfflineSync(options: {
     const resolved = await getClient();
     return resolved ? verifyOwner(resolved, owner) : false;
   });
+  const pilotGate = options.pilotGate ?? ((owner: string) => buildGate ? isOfflineVaultPilotEnabled(owner) : true);
   const running = new Map<string, Promise<SyncResult>>();
 
   async function getClient(): Promise<SupabaseLike | null> {
@@ -89,6 +92,7 @@ export function createOfflineSync(options: {
 
   async function syncOwner(ownerProfileId: string): Promise<SyncResult> {
     if (!enabled) return { state: "stopped", processed: 0 };
+    if (!pilotGate(ownerProfileId)) return { state: "stopped", processed: 0 };
     const existing = running.get(ownerProfileId);
     if (existing) return existing;
     const work = (async (): Promise<SyncResult> => {
@@ -103,7 +107,10 @@ export function createOfflineSync(options: {
         const claim = await resolvedVault.claimNextOutbox(ownerProfileId);
         if (!claim) break;
         processed += 1;
+        const startedAt = now();
+        emitOfflineTelemetry({ name: "sync_attempt", attempt: claim.attemptCount });
         const result = await processClaim(resolvedClient, resolvedVault, claim, now, random, verifyCurrentOwner);
+        emitOfflineTelemetry({ name: "sync_result", outcome: result, durationMs: now() - startedAt, attempt: claim.attemptCount });
         state = result;
         if (result === "needs_auth" || result === "retry_scheduled" || result === "stopped") break;
       }
@@ -126,6 +133,7 @@ async function processClaim(
 ): Promise<SyncResult["state"]> {
   if (!await verifyCurrentOwner(claim.ownerProfileId)) {
     await vault.settleClaim(claim, { state: "needs_auth", errorCode: "auth_required" });
+    emitOfflineTelemetry({ name: "sync_error", errorCode: "auth_required", attempt: claim.attemptCount });
     return "needs_auth";
   }
   let snapshot: unknown;
@@ -133,6 +141,7 @@ async function processClaim(
     snapshot = await vault.getClaimPayload(claim);
   } catch {
     await vault.settleClaim(claim, { state: "needs_input", errorCode: "invalid_payload" });
+    emitOfflineTelemetry({ name: "sync_error", errorCode: "invalid_payload", attempt: claim.attemptCount });
     return "stopped";
   }
   const envelope = object(snapshot);
@@ -154,6 +163,7 @@ async function processClaim(
   } : data;
   if (!envelope || !["bo_rapido", "bo_completo"].includes(String(envelope.mode)) || !data || !UUID.test(claim.idempotencyKey)) {
     await vault.settleClaim(claim, { state: "needs_input", errorCode: "invalid_payload" });
+    emitOfflineTelemetry({ name: "sync_error", errorCode: "invalid_payload", attempt: claim.attemptCount });
     return "stopped";
   }
   let response: Awaited<ReturnType<SupabaseLike["rpc"]>>;
@@ -166,12 +176,14 @@ async function processClaim(
   } catch {
     const nextAttemptAt = retryAt(claim.attemptCount, now(), random);
     await vault.settleClaim(claim, { state: "ambiguous", errorCode: "timeout", nextAttemptAt });
+    emitOfflineTelemetry({ name: "sync_error", errorCode: "timeout", attempt: claim.attemptCount });
     return "retry_scheduled";
   }
   if (response.error) {
     const classified = classifyRpcError(response.error);
     const nextAttemptAt = classified.transient ? retryAt(claim.attemptCount, now(), random) : new Date(now()).toISOString();
     await vault.settleClaim(claim, { state: classified.state, errorCode: classified.code, nextAttemptAt });
+    emitOfflineTelemetry({ name: "sync_error", errorCode: classified.code, attempt: claim.attemptCount });
     return classified.state === "needs_auth" ? "needs_auth" : classified.transient ? "retry_scheduled" : "stopped";
   }
   const receipt = object(response.data);
@@ -196,6 +208,7 @@ async function processClaim(
     } catch {
       // A lost lease means another tab has already taken responsibility for the same idempotent intent.
     }
+    emitOfflineTelemetry({ name: "sync_error", errorCode: "invalid_receipt", attempt: claim.attemptCount });
     return "retry_scheduled";
   }
 }

@@ -1,3 +1,5 @@
+import { offlineRolloutConfig } from "./offlineRollout.ts";
+
 const DATABASE_NAME = "gm-offline-vault";
 export const OFFLINE_VAULT_SCHEMA_VERSION = 3;
 const KDF_VERSION = 1;
@@ -367,7 +369,8 @@ function copyBytes(buffer: ArrayBuffer): Uint8Array {
 
 export function createOfflineVault(options: OfflineVaultOptions = {}) {
   const databaseName = options.databaseName ?? DATABASE_NAME;
-  const maxVaultBytes = Math.max(1024, Math.min(options.maxVaultBytes ?? MAX_VAULT_BYTES, MAX_VAULT_BYTES));
+  const configuredMaxVaultBytes = options.maxVaultBytes ?? offlineRolloutConfig.maxVaultBytes;
+  const maxVaultBytes = Math.max(1024, Math.min(configuredMaxVaultBytes, MAX_VAULT_BYTES));
   const keys = new Map<string, CryptoKey>();
   const storageProvider = options.storageProvider === undefined
     ? ((globalThis.navigator as Navigator | undefined)?.storage as StorageProvider | undefined) ?? null
