@@ -4324,6 +4324,7 @@ input:focus-visible {
 }
 .gm-occurrence-detail-header p { margin: 0; color: #526e88; font-size: 12px; line-height: 1.45; }
 .gm-occurrence-detail-header .gm-occurrence-detail-eyebrow { color: #315e87; font-size: 12px; font-weight: 850; letter-spacing: .08em; }
+.gm-occurrence-detail-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .gm-occurrence-detail-close {
   display: grid;
   width: 44px;

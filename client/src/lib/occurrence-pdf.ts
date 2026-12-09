@@ -61,10 +61,19 @@ function label(map: Record<string, string>, input: unknown): string {
 }
 function documentLabel(detail: OccurrenceDetailPayload): string {
   const occurrence = detail.ocorrencia;
+  const version = Number(occurrence.numero_versao || 1);
+  const rectified = present(occurrence.ocorrencia_original_id) || version > 1;
+  if (rectified) return `BO retificado · versão ${version}`;
   if (present(occurrence.completado_em) || present(occurrence.data_hora_finalizacao)) return "BO completo";
   if (occurrence.modo_criacao?.toLowerCase() === "rapido") return "BO incompleto / A complementar";
   if (occurrence.modo_criacao?.toLowerCase() === "completo") return "BO completo";
-  return "Não identificado";
+  return "Documento legado";
+}
+function creationModeLabel(input: unknown): string {
+  const mode = value(input, "").trim().toLowerCase();
+  if (mode === "rapido") return "BO Rápido";
+  if (mode === "completo") return "BO Completo";
+  return mode ? mode.replaceAll("_", " ") : "Legado";
 }
 function attendanceLabel(occurrence: OccurrenceDetailPayload["ocorrencia"]): string {
   if (present(occurrence.cancelado_em)) return "Cancelada";
@@ -304,7 +313,7 @@ export async function exportOccurrencePdf(detail: OccurrenceDetailPayload): Prom
     ["Data e hora do registro", formatDate(occurrence.criado_em)], ["Origem da comunicação", occurrence.forma_solicitacao],
     ["Início da ocorrência", formatDate(occurrence.data_hora_inicio)], ["Encerramento", formatDate(occurrence.data_hora_encerramento)],
     ["Código operacional", occurrence.codigo_operacional], ["Finalização", formatDate(occurrence.data_hora_finalizacao)],
-    ["Conclusão", formatDate(occurrence.completado_em)], ["Modo de criação", occurrence.modo_criacao],
+    ["Conclusão", formatDate(occurrence.completado_em)], ["Modo de criação", creationModeLabel(occurrence.modo_criacao)],
     ["Registrado por", detail.criador?.nome_completo], ["Matrícula do criador", detail.criador?.matricula],
   ].filter(([, raw]) => present(raw))) as Field[]);
 

@@ -117,8 +117,11 @@ function domainLabel(value: string | null | undefined, labels: Record<string, st
 
 function documentLabel(detail: OccurrenceDetailPayload): string {
   const item = detail.ocorrencia;
+  const version = Number(item.numero_versao || 1);
+  if (item.ocorrencia_original_id || version > 1) return `BO retificado · versão ${version}`;
   if (item.completado_em || item.data_hora_finalizacao) return "BO completo";
   if (item.modo_criacao?.toLowerCase() === "rapido") return "BO incompleto · A complementar";
+  if (item.modo_criacao?.toLowerCase() === "completo") return "BO completo";
   return item.modo_criacao ? readable(item.modo_criacao) : "Documento legado";
 }
 
@@ -266,6 +269,7 @@ export default function OccurrenceDetailDialog({ occurrence, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [attachmentIndex, setAttachmentIndex] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const [pdfState, setPdfState] = useState<"idle" | "loading" | "error">("idle");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -339,6 +343,17 @@ export default function OccurrenceDetailDialog({ occurrence, onClose }: Props) {
   const title = domainLabel(nature || subtype, OCCURRENCE_LABELS);
   const previousAttachment = () => setAttachmentIndex((index) => Math.max(0, index - 1));
   const nextAttachment = () => setAttachmentIndex((index) => Math.min((detail?.anexos.length ?? 1) - 1, index + 1));
+  const exportPdf = async () => {
+    if (!detail) return;
+    setPdfState("loading");
+    try {
+      const { exportOccurrencePdf } = await import("@/lib/occurrence-pdf");
+      await exportOccurrencePdf(detail);
+      setPdfState("idle");
+    } catch {
+      setPdfState("error");
+    }
+  };
 
   return createPortal(
     <div className="gm-occurrence-detail-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -357,8 +372,15 @@ export default function OccurrenceDetailDialog({ occurrence, onClose }: Props) {
             <h2 id="gm-occurrence-detail-title">{title}</h2>
             <p id="gm-occurrence-detail-description">BO nº {number} · Dados completos e anexos do registro</p>
           </div>
-          <button ref={closeButtonRef} className="gm-occurrence-detail-close" type="button" onClick={onClose} aria-label="Fechar boletim completo"><X size={20} aria-hidden="true" /></button>
+          <div className="gm-occurrence-detail-header-actions">
+            <button className="gm-occurrence-secondary-button" type="button" onClick={() => void exportPdf()} disabled={!detail || loading || pdfState === "loading"}>
+              <Download size={16} aria-hidden="true" /> {pdfState === "loading" ? "Gerando PDF…" : "Baixar PDF"}
+            </button>
+            <button ref={closeButtonRef} className="gm-occurrence-detail-close" type="button" onClick={onClose} aria-label="Fechar boletim completo"><X size={20} aria-hidden="true" /></button>
+          </div>
         </header>
+
+        {pdfState === "error" && <p className="gm-occurrence-detail-error" role="alert">Não foi possível gerar o PDF deste registro. Verifique seu acesso e tente novamente.</p>}
 
         {loading && (
           <div className="gm-occurrence-detail-loading" role="status" aria-live="polite"><LoaderCircle size={23} className="spin" aria-hidden="true" />Carregando o boletim completo…</div>
