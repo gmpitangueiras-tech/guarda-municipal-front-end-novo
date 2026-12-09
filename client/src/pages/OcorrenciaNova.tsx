@@ -990,7 +990,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
             <div className="occurrences-hero-actions"><a className="occurrences-clear-button" href={enderecoDeVolta}><ArrowLeft size={15} aria-hidden="true" /> Voltar</a></div>
           </section>
           <div className="occurrence-mode-grid" role="group" aria-label="Escolha o modo do BO">
-            <button type="button" className="occurrence-mode-card is-quick" onClick={() => selecionarModo("rapido")}>
+            <button type="button" className="occurrence-mode-card is-quick" onClick={() => { window.location.hash = "/ocorrencias/nova?modo=rapido"; }}>
               <span className="occurrence-mode-icon"><Bolt size={23} aria-hidden="true" /></span>
               <strong>BO Rápido</strong>
               <span>Registre o essencial agora. O documento fica “A complementar” até a conclusão.</span>
