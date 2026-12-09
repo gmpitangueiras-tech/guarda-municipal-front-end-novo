@@ -996,7 +996,7 @@ export default function OcorrenciaNova({ profile, draftId: draftIdToResume = nul
               <span>Registre o essencial agora. O documento fica “A complementar” até a conclusão.</span>
               <small>Tipo · gravidade · local · início · equipe · relato</small>
             </button>
-            <button type="button" className="occurrence-mode-card" onClick={() => selecionarModo("completo")}>
+            <button type="button" className="occurrence-mode-card" onClick={() => { window.location.hash = "/ocorrencias/nova?modo=completo"; }}>
               <span className="occurrence-mode-icon"><ClipboardList size={23} aria-hidden="true" /></span>
               <strong>BO Completo</strong>
               <span>Fluxo guiado em sete etapas, com envolvidos, relato detalhado e anexos opcionais.</span>

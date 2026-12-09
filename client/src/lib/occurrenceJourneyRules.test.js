@@ -32,6 +32,13 @@ test("o Completo exige encerramento e detalhes condicionais somente quando decla
   assert.equal(finalizationBlockers("completo", { ...answers, fim: "2026-12-09T11:00", envolvidos: [{ nome_completo: "Pessoa", tipo: "vitima" }] }).length, 0);
 });
 
+test("as triagens de objetos e encaminhamento exigem confirmação sem apagar detalhes", () => {
+  assert.equal(canContinueFromStep("completo", "objetos_danos", {}), false);
+  assert.equal(canContinueFromStep("completo", "objetos_danos", { tem_objetos_ou_danos: false }), true);
+  assert.equal(canContinueFromStep("completo", "encaminhamento", { tem_encaminhamento: false }), true);
+  assert.deepEqual(visibleStepIds("completo", { tem_objetos_ou_danos: false, tem_encaminhamento: false }), visibleStepIds("completo", { tem_objetos_ou_danos: false, tem_encaminhamento: false }));
+});
+
 test("a etapa atual bloqueia avanço apenas quando a resposta daquela etapa é inválida", () => {
   assert.equal(canContinueFromStep("rapido", "relato_curto", { relato: "curto" }), false);
   assert.equal(canContinueFromStep("rapido", "relato_curto", { relato: "Relato com informação suficiente." }), true);

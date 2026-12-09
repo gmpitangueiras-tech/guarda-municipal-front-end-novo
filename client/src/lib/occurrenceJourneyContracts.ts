@@ -384,6 +384,8 @@ export function previousVisibleStep(mode: OccurrenceMode, currentStep: Occurrenc
 }
 
 export function validateJourneyStep(step: OccurrenceStep, answers: OccurrenceAnswers): Partial<Record<OccurrenceAnswerKey, string>> {
+  if (step.id === "objetos_danos" && typeof answers.tem_objetos_ou_danos !== "boolean") return { tem_objetos_ou_danos: "Responda se há objeto, dano ou apreensão para registrar." };
+  if (step.id === "encaminhamento" && typeof answers.tem_encaminhamento !== "boolean") return { tem_encaminhamento: "Responda se houve encaminhamento ou acionamento de outro órgão." };
   if (!step.required || !step.answerKey) return {};
   if (step.id === "revisao") return {};
   if (step.id === "envolvidos" && answers.tem_envolvidos === false) return {};

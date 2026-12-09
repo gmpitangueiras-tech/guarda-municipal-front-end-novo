@@ -33,6 +33,7 @@ type Screen =
   | "retification-queue"
   | "occurrence-new"
   | "occurrence-quick"
+  | "occurrence-complete"
   | "approaches"
   | "approach-new"
   | "consulta"
@@ -57,6 +58,7 @@ const OccurrenceRetifications = lazy(() => import("./pages/OccurrenceRetificatio
 const OccurrenceRetificationQueue = lazy(() => import("./pages/OccurrenceRetificationQueue"));
 const OcorrenciaNova = lazy(() => import("./pages/OcorrenciaNova"));
 const OccurrenceQuickJourney = lazy(() => import("./pages/OccurrenceQuickJourney"));
+const OccurrenceCompleteJourney = lazy(() => import("./pages/OccurrenceCompleteJourney"));
 
 function readRoute(): Route {
   const raw = window.location.hash.replace(/^#/, "");
@@ -76,6 +78,13 @@ function readRoute(): Route {
     if (params.get("modo") === "rapido") {
       return {
         screen: "occurrence-quick",
+        tokenHash: null,
+        draftId: draftCandidate && LOCAL_DRAFT_ID_PATTERN.test(draftCandidate) ? draftCandidate : null,
+      };
+    }
+    if (params.get("modo") === "completo") {
+      return {
+        screen: "occurrence-complete",
         tokenHash: null,
         draftId: draftCandidate && LOCAL_DRAFT_ID_PATTERN.test(draftCandidate) ? draftCandidate : null,
       };
@@ -188,14 +197,14 @@ export default function App() {
       }
       if (event === "SIGNED_OUT") {
         setProfile(null);
-        if (["dashboard", "occurrences", "retifications", "retification-queue", "occurrence-new", "occurrence-quick", "approaches", "approach-new", "consulta", "mural", "reports", "users", "governance"].includes(readRoute().screen))
+        if (["dashboard", "occurrences", "retifications", "retification-queue", "occurrence-new", "occurrence-quick", "occurrence-complete", "approaches", "approach-new", "consulta", "mural", "reports", "users", "governance"].includes(readRoute().screen))
           setRoute({ screen: "login", tokenHash: null });
       }
     })?.data?.subscription;
 
     async function restoreSession() {
       const protectedScreen =
-        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "occurrence-quick" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" || startingScreen === "governance";
+        startingScreen === "dashboard" || startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "occurrence-quick" || startingScreen === "occurrence-complete" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" || startingScreen === "governance";
       if (supabase && (startingScreen === "login" || protectedScreen)) {
         const { data } = await supabase.auth.getSession();
         if (!active) return;
@@ -207,7 +216,7 @@ export default function App() {
             setProfile(restoredProfile);
             setRoute({
               screen:
-                startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "occurrence-quick" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" || startingScreen === "governance" ? startingScreen : "dashboard",
+                startingScreen === "occurrences" || startingScreen === "retifications" || startingScreen === "retification-queue" || startingScreen === "occurrence-new" || startingScreen === "occurrence-quick" || startingScreen === "occurrence-complete" || startingScreen === "approaches" || startingScreen === "approach-new" || startingScreen === "consulta" || startingScreen === "mural" || startingScreen === "reports" || startingScreen === "users" || startingScreen === "governance" ? startingScreen : "dashboard",
               tokenHash: null,
               draftId: startingRoute.draftId,
             });
@@ -305,7 +314,7 @@ export default function App() {
     );
   }
 
-  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "retifications" || route.screen === "retification-queue" || route.screen === "occurrence-new" || route.screen === "occurrence-quick" || route.screen === "approaches" || route.screen === "approach-new" || route.screen === "consulta" || route.screen === "mural" || route.screen === "reports" || route.screen === "users" || route.screen === "governance")) {
+  if (profile && (route.screen === "dashboard" || route.screen === "occurrences" || route.screen === "retifications" || route.screen === "retification-queue" || route.screen === "occurrence-new" || route.screen === "occurrence-quick" || route.screen === "occurrence-complete" || route.screen === "approaches" || route.screen === "approach-new" || route.screen === "consulta" || route.screen === "mural" || route.screen === "reports" || route.screen === "users" || route.screen === "governance")) {
     const activePage = route.screen === "dashboard" ? "inicio" : route.screen === "retifications" ? "retificacoes" : route.screen === "retification-queue" ? "fila-retificacoes" : route.screen === "approaches" || route.screen === "approach-new" ? "abordagens" : route.screen === "consulta" ? "consulta" : route.screen === "mural" ? "mural" : route.screen === "reports" ? "relatorios" : route.screen === "users" ? "usuarios" : route.screen === "governance" ? "governanca" : "ocorrencias";
     const fallback = route.screen === "dashboard"
       ? "Preparando seu painel"
@@ -336,6 +345,8 @@ export default function App() {
             <OccurrenceRetificationQueue profile={profile} />
           ) : route.screen === "occurrence-quick" ? (
             <OccurrenceQuickJourney profile={profile} draftId={route.draftId ?? null} />
+          ) : route.screen === "occurrence-complete" ? (
+            <OccurrenceCompleteJourney profile={profile} draftId={route.draftId ?? null} />
           ) : route.screen === "approaches" ? (
             <Approaches profile={profile} />
           ) : route.screen === "approach-new" ? (
