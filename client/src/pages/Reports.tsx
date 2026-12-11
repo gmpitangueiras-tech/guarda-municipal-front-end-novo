@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, BarChart3, CarFront, Clock3, Info, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { Activity, ArrowLeft, BarChart3, CarFront, CheckCircle2, Clock3, Download, Info, LockKeyhole, RefreshCw, ShieldCheck, Users } from "lucide-react";
 import {
   carregarRelatorios,
   ErroValidacaoFiltroRelatorios,
@@ -13,6 +13,8 @@ import {
   type TipoOcorrenciaRelatorio,
 } from "@/lib/reports";
 import type { PerfilFuncional } from "@/lib/auth";
+import { CATALOGO_RELATORIOS, GRUPOS_RELATORIOS, obterRelatorioCatalogo, resumoRelatorio } from "@/lib/reportsCatalog";
+import { exportarRelatorioPdf } from "@/lib/reportsPdf";
 import "./Reports.css";
 
 const numero = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
@@ -171,6 +173,9 @@ export default function Reports({ profile }: { profile: PerfilFuncional }) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [erroFiltro, setErroFiltro] = useState<string | null>(null);
+  const [relatorioAtivo, setRelatorioAtivo] = useState<string | null>(null);
+  const [exportando, setExportando] = useState(false);
+  const [mensagemExportacao, setMensagemExportacao] = useState<string | null>(null);
   const requisicaoAtual = useRef(0);
 
   const consultar = useCallback(async (filtro: FiltroRelatorios) => {
@@ -216,6 +221,26 @@ export default function Reports({ profile }: { profile: PerfilFuncional }) {
     }
   }
 
+  function abrirRelatorio(id: string) {
+    setMensagemExportacao(null);
+    setRelatorioAtivo(id);
+    window.setTimeout(() => document.getElementById("reports-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  }
+
+  async function exportarAtivo() {
+    if (!resultado || !relatorioAtivo || !obterRelatorioCatalogo(relatorioAtivo)?.suportado) return;
+    setExportando(true);
+    setMensagemExportacao(null);
+    try {
+      const metadados = await exportarRelatorioPdf(relatorioAtivo, resultado);
+      setMensagemExportacao(`PDF oficial gerado: ${metadados.nomeArquivo} · hash ${metadados.hash.slice(0, 16)}…`);
+    } catch (falha) {
+      setMensagemExportacao(falha instanceof Error ? falha.message : "Não foi possível gerar o PDF oficial.");
+    } finally {
+      setExportando(false);
+    }
+  }
+
   const filtrosPendentes = resultado !== null && (
     resultado.periodo.data_inicio !== dataInicio ||
     resultado.periodo.data_fim !== dataFim ||
@@ -232,6 +257,28 @@ export default function Reports({ profile }: { profile: PerfilFuncional }) {
         </div>
         <div className="reports-hero-mark" aria-hidden="true"><BarChart3 size={30} /></div>
       </header>
+
+      <section className="reports-catalog" aria-labelledby="reports-catalog-title">
+        <div className="reports-catalog-heading">
+          <div><p className="reports-eyebrow">CATÁLOGO OPERACIONAL</p><h2 id="reports-catalog-title">Relatórios disponíveis</h2><p>Selecione um relatório para consultar o recorte agregado e exportar a versão oficial em PDF.</p></div>
+          <span className="reports-catalog-count">{CATALOGO_RELATORIOS.length} relatórios</span>
+        </div>
+        <div className="reports-catalog-groups">
+          {GRUPOS_RELATORIOS.map((grupo) => {
+            const itens = CATALOGO_RELATORIOS.filter((item) => item.grupo === grupo.id);
+            return <section className="reports-catalog-group" key={grupo.id} aria-labelledby={`reports-group-${grupo.id}`}>
+              <div className="reports-catalog-group-heading"><div><h3 id={`reports-group-${grupo.id}`}>{grupo.titulo}</h3><p>{grupo.descricao}</p></div><span>{itens.length}</span></div>
+              <div className="reports-catalog-grid">
+                {itens.map((item) => { const Icon = item.icon; return <button key={item.id} type="button" className={`reports-catalog-card is-${item.cor}${relatorioAtivo === item.id ? " is-active" : ""}`} onClick={() => abrirRelatorio(item.id)}>
+                  <span className="reports-catalog-icon"><Icon size={17} aria-hidden="true" /></span>
+                  <span className="reports-catalog-copy"><strong>{item.nome}</strong><span>{item.descricao}</span>{item.suportado ? <small><CheckCircle2 size={12} aria-hidden="true" /> Agregado autorizado</small> : <small className="is-unavailable"><LockKeyhole size={12} aria-hidden="true" /> Indisponível no contrato atual</small>}</span>
+                  <span className="reports-catalog-arrow" aria-hidden="true">›</span>
+                </button>; })}
+              </div>
+            </section>;
+          })}
+        </div>
+      </section>
 
       <form className="reports-filter-panel" onSubmit={(event) => { event.preventDefault(); aplicarFiltros(); }} aria-label="Filtros dos relatórios">
         <div className="reports-filter-heading">
@@ -257,6 +304,14 @@ export default function Reports({ profile }: { profile: PerfilFuncional }) {
       </form>
 
       {filtrosPendentes && <p className="reports-pending-note" role="status">Filtros alterados. Os dados mostrados correspondem à consulta anterior; atualize para aplicar o novo recorte.</p>}
+
+      {relatorioAtivo && <section className="reports-detail-card" id="reports-detail" aria-labelledby="reports-detail-title">
+        {(() => { const item = obterRelatorioCatalogo(relatorioAtivo); if (!item) return null; const Icon = item.icon; const resumo = resultado ? resumoRelatorio(relatorioAtivo, resultado) : null; return <>
+          <div className="reports-detail-top"><button type="button" className="reports-back-button" onClick={() => setRelatorioAtivo(null)}><ArrowLeft size={15} aria-hidden="true" /> Catálogo</button><span className={`reports-detail-status ${item.suportado ? "is-supported" : "is-unavailable"}`}>{item.suportado ? <><CheckCircle2 size={13} /> Contrato agregado</> : <><LockKeyhole size={13} /> Escopo restrito</>}</span></div>
+          <div className="reports-detail-heading"><span className={`reports-detail-icon is-${item.cor}`}><Icon size={22} aria-hidden="true" /></span><div><p className="reports-eyebrow">{GRUPOS_RELATORIOS.find((grupo) => grupo.id === item.grupo)?.titulo}</p><h2 id="reports-detail-title">{item.nome}</h2><p>{item.descricao}</p></div></div>
+          {!item.suportado ? <div className="reports-unavailable-box"><LockKeyhole size={18} aria-hidden="true" /><div><strong>Relatório indisponível neste contrato</strong><p>{item.motivoIndisponivel}</p><span>Nenhuma consulta individual adicional foi realizada.</span></div></div> : resultado && resumo ? <><div className="reports-detail-lines">{resumo.linhas.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div><p className="reports-detail-note"><ShieldCheck size={14} aria-hidden="true" /> {resumo.observacao}</p><div className="reports-detail-actions"><button type="button" className="reports-pdf-button" onClick={() => void exportarAtivo()} disabled={exportando}><Download size={15} aria-hidden="true" /> {exportando ? "Gerando PDF…" : "Exportar PDF oficial"}</button>{mensagemExportacao && <span className="reports-export-feedback" role="status">{mensagemExportacao}</span>}</div></> : <p className="reports-detail-waiting">Aplique os filtros e aguarde o agregado para consultar este relatório.</p>}
+        </>; })()}
+      </section>}
 
       {erro && (
         <section className="reports-feedback reports-load-error" role="alert">
